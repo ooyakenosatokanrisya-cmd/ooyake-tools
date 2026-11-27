@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>入所前面接・アセスメントシート｜おおやけの里</title>
+<!--
+  入所前面接・アセスメントシート（改修版 v2）
+  ・保存キー（ooyake_assessment_v1）、項目キー、AI接続先の保存キー（ooyake_assessment_gas_url）は従来と同じ。
+  ・外部の部品（CDN）は読み込まない。APIキーなどの秘密情報は、このファイルに書かない。
+  ・AI接続（GAS）の送受信形式は「AI設定」画面の説明を参照。
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html{-webkit-text-size-adjust:100%;}
+body{font-family:'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic UI','Meiryo',sans-serif;background:#F3F6F2;color:#26302A;font-size:15px;line-height:1.65;overflow-wrap:anywhere;}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit;}
+.page{max-width:920px;margin:0 auto;padding:14px;}
+.header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:6px;}
+.header-title{font-size:19px;font-weight:700;color:#1F4D38;}
+.header-sub{font-size:12px;color:#6C766F;}
+.btn{min-height:44px;padding:9px 16px;border-radius:8px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;line-height:1.3;text-align:center;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+.btn-primary{background:#2E6B4E;color:#fff;}
+.btn-primary:hover:not(:disabled){background:#1F4D38;}
+.btn-secondary{background:#fff;color:#33403A;border-color:#B9C6BD;}
+.btn-secondary:hover:not(:disabled){background:#EDF3EE;}
+.btn-warn{background:#FBF3DF;color:#7A5C18;border-color:#DFCB96;}
+.btn-danger{background:#fff;color:#A32D2D;border-color:#DDB0B0;}
+.btn-small{min-height:36px;padding:5px 10px;font-size:13px;}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+
+/* 音声入力の状態表示（画面上部に固定） */
+.statusbar{position:sticky;top:0;z-index:20;background:#fff;border:1px solid #B9C6BD;border-radius:12px;padding:10px 12px;margin-bottom:12px;box-shadow:0 2px 6px rgba(31,77,56,.10);}
+.sb-row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;}
+.sb-item b{font-weight:600;}
+.state-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-weight:700;font-size:14px;border:2px solid #9AA89F;background:#F3F6F2;color:#4A5750;}
+.state-chip[data-state="preparing"],.state-chip[data-state="stopping"]{border-color:#B8973A;background:#FBF3DF;color:#7A5C18;border-style:dashed;}
+.state-chip[data-state="listening"]{border-color:#2E6B4E;background:#2E6B4E;color:#fff;}
+.state-chip[data-state="paused"]{border-color:#2E6B4E;background:#fff;color:#1F4D38;border-style:double;border-width:4px;}
+.state-chip[data-state="ended"]{border-color:#5E6B63;background:#E6EBE7;color:#33403A;}
+.state-chip[data-state="error"]{border-color:#A32D2D;background:#FCEBEB;color:#A32D2D;}
+.sb-detail{font-size:13px;margin-top:6px;color:#4A5750;}
+.sb-detail.err{color:#A32D2D;font-weight:600;}
+.sb-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.sb-btns .btn{flex:1 1 130px;}
+.save-ok{color:#1F4D38;}
+.save-ng{color:#A32D2D;font-weight:700;}
+
+.banner{border-radius:10px;padding:12px 14px;margin-bottom:12px;display:none;font-size:13px;}
+.banner.show{display:block;}
+.banner-danger{background:#FCEBEB;border:1px solid #E0B4B4;color:#8A2424;}
+.banner-title{font-weight:700;margin-bottom:6px;font-size:14px;}
+.banner ul{margin-left:1.2rem;}
+.banner .toolbar{margin:8px 0 0;}
+#notices{margin-bottom:8px;}
+.notice{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;background:#fff;border:1px solid #B9C6BD;border-left:5px solid #2E6B4E;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:13px;}
+.notice.warn{border-left-color:#B8973A;background:#FFFCF2;}
+.notice.err{border-left-color:#A32D2D;background:#FFF6F6;}
+.notice-msg{flex:1 1 220px;}
+
+.section,.meta-card{background:#fff;border:1px solid #D5DED7;border-radius:12px;margin-bottom:12px;overflow:hidden;}
+.meta-card{padding:14px;}
+.section-head{background:#E3EEE7;padding:10px 14px;font-size:15px;font-weight:700;color:#1F4D38;display:flex;align-items:center;gap:8px;cursor:pointer;justify-content:space-between;min-height:44px;}
+.section-body{padding:14px;}
+.section-body.collapsed{display:none;}
+.field{margin-bottom:16px;}
+.field:last-child{margin-bottom:0;}
+.field-label{font-size:13px;font-weight:600;margin-bottom:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.req{color:#A32D2D;font-size:11px;border:1px solid #DDB0B0;border-radius:4px;padding:0 5px;}
+.field-control{width:100%;padding:9px 10px;border:1px solid #B9C6BD;border-radius:6px;font-size:15px;background:#fff;min-height:44px;}
+textarea.field-control{min-height:44px;resize:none;overflow:hidden;line-height:1.6;}
+.field-control:focus{outline:2px solid #2E6B4E;outline-offset:1px;}
+.field-line{display:flex;gap:6px;align-items:flex-start;}
+.field-line .field-control{flex:1;min-width:0;}
+.mic-btn{flex:0 0 auto;min-width:64px;}
+.mic-btn.active{background:#2E6B4E;color:#fff;border-color:#2E6B4E;}
+.field.voice-target{background:#EDF5EF;outline:2px solid #2E6B4E;border-radius:8px;padding:8px;}
+.field-interim{font-size:13px;color:#6C766F;margin-top:4px;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+.chk-confirm{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;margin-left:auto;user-select:none;min-height:36px;padding:2px 8px;border:1px solid #B9C6BD;border-radius:6px;background:#fff;font-weight:400;}
+.chk-confirm input{width:18px;height:18px;cursor:pointer;}
+.chk-confirm.hide{display:none;}
+.chk-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+.chk-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #B9C6BD;border-radius:20px;font-size:13px;cursor:pointer;background:#fff;user-select:none;min-height:38px;}
+.chk-pill input{width:16px;height:16px;cursor:pointer;}
+.chk-pill.checked{background:#E3EEE7;border-color:#2E6B4E;color:#1F4D38;font-weight:600;}
+.hint{font-size:12px;color:#6C766F;margin-top:3px;}
+.ai-draft{background:#FFFBEB!important;border:1px dashed #B8973A!important;}
+.chk-row.ai-draft{border-radius:8px;padding:6px;}
+.chip{font-size:11px;border-radius:4px;padding:1px 6px;border:1px solid;font-weight:600;white-space:nowrap;}
+.chip-ai{background:#FBF3DF;color:#7A5C18;border-color:#DFCB96;}
+.chip-re{background:#FCEBEB;color:#A32D2D;border-color:#E0B4B4;}
+.chip-ok{background:#E3EEE7;color:#1F4D38;border-color:#A9C4B3;}
+.chip-mute{background:#EEF0EE;color:#4A5750;border-color:#C5CDC7;}
+.link-btn{background:none;border:none;color:#1F4D38;text-decoration:underline;cursor:pointer;font-size:12px;padding:6px 2px;}
+.progress-line{height:8px;background:#E6EBE7;border-radius:4px;overflow:hidden;margin-top:6px;}
+.progress-fill{height:8px;background:#2E6B4E;border-radius:4px;transition:width .3s;}
+
+/* 会話の記録 */
+.utt-list{max-height:420px;overflow-y:auto;border:1px solid #D5DED7;border-radius:8px;background:#FAFCFA;}
+.utt-empty{padding:16px;color:#6C766F;font-size:13px;}
+.utt{padding:8px 10px;border-bottom:1px solid #E3E9E4;}
+.utt:last-child{border-bottom:none;}
+.utt-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:#4A5750;}
+.utt-time{font-variant-numeric:tabular-nums;font-weight:600;}
+.sp-btns{display:inline-flex;border:1px solid #B9C6BD;border-radius:6px;overflow:hidden;}
+.sp-btn{background:#fff;border:none;border-right:1px solid #B9C6BD;padding:6px 9px;font-size:12px;cursor:pointer;min-height:34px;}
+.sp-btn:last-child{border-right:none;}
+.sp-btn.on{background:#2E6B4E;color:#fff;font-weight:700;}
+.utt-text{margin-top:4px;white-space:pre-wrap;font-size:15px;}
+.utt-orig{margin-top:4px;font-size:12px;background:#F1F3F1;border-left:3px solid #9AA89F;padding:4px 8px;white-space:pre-wrap;}
+.utt-actions{margin-left:auto;display:flex;gap:2px;}
+.interim-box{margin-top:8px;border:1px dashed #9AA89F;border-radius:8px;padding:8px 10px;color:#6C766F;font-style:italic;min-height:42px;font-size:14px;background:#fff;}
+.interim-box b{font-style:normal;font-size:11px;border:1px dashed #9AA89F;border-radius:4px;padding:0 5px;margin-right:6px;}
+.new-utt-btn{display:none;margin-top:6px;}
+.new-utt-btn.show{display:inline-flex;}
+.pending-box{margin-top:10px;border:2px dashed #B8973A;border-radius:8px;padding:10px;background:#FFFCF2;display:none;}
+.pending-box.show{display:block;}
+.pending-item{border-top:1px solid #EADFC0;padding:8px 0;font-size:14px;}
+.pending-item:first-of-type{border-top:none;}
+.conv-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0;}
+.conv-row label{font-size:13px;}
+.conv-row select{min-height:40px;padding:4px 8px;border:1px solid #B9C6BD;border-radius:6px;background:#fff;}
+
+/* 画面の上に重ねる確認画面 */
+.modal{position:fixed;inset:0;background:rgba(20,35,27,.45);display:none;align-items:flex-start;justify-content:center;padding:16px;z-index:50;overflow-y:auto;}
+.modal.show{display:flex;}
+#modal2{z-index:60;}
+.modal-box{background:#fff;border-radius:12px;width:100%;max-width:640px;margin:auto;display:flex;flex-direction:column;max-height:calc(100vh - 32px);}
+.modal.wide .modal-box{max-width:900px;}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #D5DED7;font-weight:700;color:#1F4D38;font-size:16px;}
+.modal-body{padding:14px 16px;overflow-y:auto;font-size:14px;}
+.modal-body p{margin-bottom:8px;}
+.modal-foot{padding:12px 16px;border-top:1px solid #D5DED7;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+.modal-body textarea,.modal-body input[type=text],.modal-body input[type=url],.modal-body input[type=number]{width:100%;padding:9px 10px;border:1px solid #B9C6BD;border-radius:6px;min-height:44px;}
+.modal-body textarea{min-height:200px;line-height:1.6;resize:vertical;}
+.box-note{background:#EDF3EE;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:10px;}
+.box-warn{background:#FFFCF2;border:1px solid #DFCB96;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:10px;color:#6B5116;}
+.radio-line{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;}
+.radio-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #B9C6BD;border-radius:8px;padding:8px 12px;min-height:44px;cursor:pointer;background:#fff;font-size:14px;}
+.radio-pill input{width:18px;height:18px;}
+.radio-pill.sel{border-color:#2E6B4E;background:#E3EEE7;font-weight:700;}
+.url-box{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:#F1F3F1;border-radius:6px;padding:6px 8px;word-break:break-all;}
+
+/* AI提案の確認 */
+.pcard{border:1px solid #B9C6BD;border-radius:10px;padding:12px;margin-bottom:12px;}
+.pcard.done{background:#F6F8F6;}
+.pc-head{font-weight:700;color:#1F4D38;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;}
+.pc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.pc-cap{font-size:12px;font-weight:700;color:#4A5750;margin:8px 0 3px;}
+.pc-grid .pc-cap{margin-top:0;}
+.pc-cur{background:#F1F3F1;border-radius:6px;padding:8px;white-space:pre-wrap;min-height:44px;font-size:14px;}
+.pc-prop textarea{min-height:80px;background:#FFFBEB;}
+.pc-ev{border-left:3px solid #2E6B4E;padding:4px 8px;margin-bottom:4px;font-size:13px;background:#FAFCFA;}
+.pc-noev{border:1px dashed #A32D2D;color:#A32D2D;border-radius:6px;padding:6px 8px;font-size:13px;font-weight:600;}
+.pc-warn{font-size:13px;color:#7A5C18;background:#FFFCF2;border:1px solid #DFCB96;border-radius:6px;padding:6px 8px;margin-top:6px;}
+.hl-num{font-weight:700;text-decoration:underline;}
+.hl-neg{font-weight:700;text-decoration:underline wavy;}
+.hl-kata{font-weight:700;border-bottom:2px dotted #4A5750;}
+.transcript-all{max-height:240px;overflow-y:auto;border:1px solid #D5DED7;border-radius:8px;padding:8px;font-size:13px;margin-bottom:12px;background:#FAFCFA;}
+details>summary{cursor:pointer;padding:8px 0;font-weight:600;color:#1F4D38;min-height:36px;}
+.arch-item{border:1px solid #D5DED7;border-radius:8px;padding:10px;margin-bottom:8px;}
+
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#26302A;color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:100;max-width:92vw;}
+.toast.show{opacity:1;}
+
+@media (max-width:640px){
+  .page{padding:8px;}
+  .row2,.row3,.pc-grid{grid-template-columns:1fr;}
+  .sb-btns .btn{flex:1 1 44%;padding:8px 6px;font-size:13px;}
+  .toolbar .btn{flex:1 1 44%;}
+  .chk-confirm{margin-left:0;}
+  .modal{padding:6px;}
+  .modal-box{max-height:calc(100vh - 12px);}
+  .field-line{flex-wrap:wrap;}
+  .field-line .field-control{flex:1 1 100%;}
+  .mic-btn{flex:1 1 100%;}
+}
+
+#print-view{display:none;}
+@media print{
+  body>.page,.modal,.toast{display:none!important;}
+  #print-view{display:block!important;}
+  body{background:#fff;margin:0;}
+  @page{margin:8mm 8mm;}
+}
+#print-view{font-size:10px;color:#000;line-height:1.3;}
+#print-view .pv-head{text-align:center;border-bottom:1.5px solid #000;padding-bottom:3px;margin-bottom:5px;}
+#print-view .pv-title{font-size:14px;font-weight:700;}
+#print-view .pv-meta{font-size:9.5px;margin-top:2px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;}
+#print-view .pv-alert{font-size:10px;font-weight:700;border:1px solid #000;padding:2px 6px;margin-bottom:4px;}
+#print-view .pv-sec{margin-bottom:3px;break-inside:avoid;}
+#print-view .pv-sec-title{font-size:11px;font-weight:700;background:#e8e8e8;padding:1px 6px;border-left:3px solid #555;margin-bottom:1px;}
+#print-view .pv-field{display:flex;gap:6px;padding:1px 3px;border-bottom:.5px dotted #ccc;break-inside:avoid;}
+#print-view .pv-label{flex:0 0 100px;font-weight:600;color:#333;}
+#print-view .pv-value{flex:1;white-space:pre-wrap;word-break:break-word;}
+#print-view .pv-unconf{font-weight:700;border:1px solid #000;padding:0 3px;margin-right:4px;}
+#print-view .pv-cols{column-count:2;column-gap:14px;}
+#print-view .pv-cols3{column-count:3;column-gap:12px;}
+#print-view .pv-cols3 .pv-label{flex:0 0 58px;}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div class="header">
+  <div>
+    <div class="header-title">入所前面接・アセスメントシート</div>
+    <div class="header-sub">おおやけの里　／　ICFに基づく標準様式</div>
+  </div>
+  <span class="header-sub" id="today-date"></span>
+</div>
+
+<div class="statusbar" id="statusbar">
+  <div class="sb-row">
+    <span class="state-chip" id="sp-state" data-state="idle">○ 音声入力：待機中</span>
+    <span class="sb-item">入力先：<b id="sp-target">—</b></span>
+    <span class="sb-item">最後の追加：<b id="sp-last">—</b></span>
+    <span class="sb-item" id="save-state">保存：—</span>
+  </div>
+  <div class="sb-detail" id="sp-detail"></div>
+  <div class="sb-btns">
+    <button class="btn btn-primary" id="btn-start">音声入力開始（会話の記録）</button>
+    <button class="btn btn-secondary" id="btn-pause">一時停止</button>
+    <button class="btn btn-secondary" id="btn-resume">再開</button>
+    <button class="btn btn-secondary" id="btn-end">終了</button>
+  </div>
+</div>
+
+<div class="banner banner-danger" id="save-banner">
+  <div class="banner-title">！ 保存に失敗しています</div>
+  <div id="save-banner-msg">この端末への自動保存ができていません。このページを閉じると、入力した内容が消えるおそれがあります。下のボタンで記録を取り出してください。</div>
+  <div class="toolbar">
+    <button class="btn btn-secondary btn-small" id="btn-save-retry">保存をやり直す</button>
+    <button class="btn btn-secondary btn-small" data-act="show-transcript">文字起こしを表示（コピー用）</button>
+    <button class="btn btn-secondary btn-small" data-act="export-transcript">文字起こしをファイルに出力</button>
+    <button class="btn btn-secondary btn-small" data-act="export-json">記録全体をファイルに書き出す</button>
+  </div>
+</div>
+
+<div id="notices"></div>
+
+<div class="toolbar">
+  <button class="btn btn-primary" id="btn-check">入力チェック</button>
+  <button class="btn btn-secondary" id="btn-print">印刷・PDF保存</button>
+  <button class="btn btn-secondary" id="btn-save">一時保存</button>
+  <button class="btn btn-secondary" id="btn-export">テキスト出力</button>
+  <button class="btn btn-secondary" id="btn-archive">記録の退避・復元</button>
+  <button class="btn btn-warn" id="btn-clear">新規（クリア）</button>
+</div>
+
+<div class="banner banner-danger" id="warn-banner">
+  <div class="banner-title">！ 未確認・未処理の項目があります</div>
+  <ul id="warn-list"></ul>
+</div>
+
+<div class="meta-card">
+  <div class="row3">
+    <div class="field" style="margin-bottom:0;">
+      <div class="field-label">受付番号・整理番号</div>
+      <input class="field-control" data-key="recno" placeholder="例：2026-001">
+    </div>
+    <div class="field" style="margin-bottom:0;">
+      <div class="field-label">面接日</div>
+      <input class="field-control" type="date" data-key="date">
+    </div>
+    <div class="field" style="margin-bottom:0;">
+      <div class="field-label">面接者</div>
+      <input class="field-control" data-key="interviewer" placeholder="例：相談員 ○○">
+    </div>
+  </div>
+  <div class="row2" style="margin-top:10px;">
+    <div class="field" style="margin-bottom:0;">
+      <div class="field-label">面接場所</div>
+      <select class="field-control" data-key="place">
+        <option value="">選択</option>
+        <option>来所</option><option>病院（入院先）</option><option>自宅</option><option>その他</option>
+      </select>
+    </div>
+    <div class="field" style="margin-bottom:0;">
+      <div class="field-label">同席者</div>
+      <input class="field-control" data-key="attendant" placeholder="例：看護師・リハ職・家族">
+    </div>
+  </div>
+  <div style="font-size:13px;color:#4A5750;margin-top:10px;">
+    入力の進み具合：<span id="progress-text">0%</span>
+    <div class="progress-line"><div class="progress-fill" id="progress-fill" style="width:0%;"></div></div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-head" style="cursor:default;">会話の記録（音声入力による文字起こし）</div>
+  <div class="section-body">
+    <div class="hint" style="margin-bottom:8px;">
+      この機能は、声を文字にする「音声入力」です。音声そのもの（録音ファイル）は保存・再生しません。<br>
+      個人名は「ご本人」「受付番号○○の方」などに言い換えて話してください。話者は自動では判定しません（初めは「不明」）。面接後に各発言の「本人・家族・職員」を押して指定できます。
+    </div>
+    <div class="conv-row">
+      <label for="sp-preset">これからの発言の話者（任意。指定しなければ「不明」）</label>
+      <select id="sp-preset"><option>不明</option><option>本人</option><option>家族</option><option>職員</option></select>
+    </div>
+    <div class="utt-list" id="utt-list"></div>
+    <button class="btn btn-secondary btn-small new-utt-btn" id="btn-new-utt"></button>
+    <div class="interim-box" id="conv-interim-box"><b>未確定</b><span id="conv-interim">（聞き取り中の文章は、確定するまでここに表示されます。保存はされません）</span></div>
+    <div class="pending-box" id="pending-box"></div>
+    <div class="conv-row">
+      <button class="btn btn-secondary btn-small" id="btn-undo">直前の入力を取り消す</button>
+      <button class="btn btn-secondary btn-small" id="btn-redo">元に戻す（取り消しをやめる）</button>
+      <button class="btn btn-secondary btn-small" id="btn-manual-utt">発言を手入力で追加</button>
+      <button class="btn btn-secondary btn-small" data-act="export-transcript">文字起こしを出力</button>
+    </div>
+    <div class="conv-row" style="border-top:1px solid #D5DED7;padding-top:10px;">
+      <button class="btn btn-primary" id="btn-ai">AIで各欄への振り分け案を作る</button>
+      <button class="btn btn-secondary" id="btn-ai-review">AI提案の確認</button>
+      <button class="btn btn-secondary" id="btn-ai-set">AI設定</button>
+    </div>
+    <div class="hint">AIの案は、そのまま記録には入りません。確認画面で、項目ごとに「採用・見送り・修正」を選びます。文字起こしの原文はそのまま残ります。</div>
+  </div>
+</div>
+
+<div id="sections"></div>
+
+</div>
+
+<div class="modal" id="modal"><div class="modal-box">
+  <div class="modal-head"><span class="modal-title"></span><button class="btn btn-secondary btn-small modal-x">閉じる</button></div>
+  <div class="modal-body"></div><div class="modal-foot"></div>
+</div></div>
+<div class="modal" id="modal2"><div class="modal-box">
+  <div class="modal-head"><span class="modal-title"></span><button class="btn btn-secondary btn-small modal-x">閉じる</button></div>
+  <div class="modal-body"></div><div class="modal-foot"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<div id="print-view"></div>
+
+<script>
+'use strict';
+// =====================================================================
+// 項目定義（従来版と同じキー・同じ選択肢）
+// =====================================================================
+const SECTIONS = [
+  { id:'direction', title:'方向性', fields:[
+    {key:'goal_direction', label:'入所の方向性', type:'pills', confirm:true, options:['在宅復帰','長期療養','一時的入所（レスパイト）','看取りも視野','未定']},
+    {key:'direction_note', label:'方向性の補足（経緯・条件など）', type:'textarea'},
+    {key:'expected_period', label:'想定される入所期間', type:'text', placeholder:'例：3か月をめどに在宅復帰を検討'}
+  ]},
+  { id:'intention', title:'本人・家族の意向', fields:[
+    {key:'honnin_iko', label:'本人の意向', type:'textarea', confirm:true, placeholder:'本人が語った言葉をそのまま記録'},
+    {key:'kazoku_iko', label:'家族の意向', type:'textarea', confirm:true, placeholder:'家族の希望・不安・期待'},
+    {key:'iko_gap', label:'本人と家族の意向の相違', type:'textarea', placeholder:'相違があれば記録。なければ「なし」'}
+  ]},
+  { id:'medical', title:'医療的な情報', fields:[
+    {key:'genbyo', label:'現病歴', type:'textarea', confirm:true},
+    {key:'kibyo', label:'既往歴', type:'textarea', confirm:true},
+    {key:'medication', label:'服薬状況', type:'textarea', confirm:true, placeholder:'薬剤名・管理方法（自己/管理）など'},
+    {key:'medical_care', label:'医療処置', type:'pills', options:['なし','点滴','吸引','経管栄養','インスリン','在宅酸素','尿道カテーテル','ストマ','褥瘡処置','透析']},
+    {key:'medical_care_note', label:'医療処置の補足', type:'text'},
+    {key:'infection', label:'感染症', type:'pills', options:['なし','MRSA','疥癬','肝炎','結核（既往）','その他']},
+    {key:'shuchii', label:'主治医・医療機関', type:'text', placeholder:'医療機関名・主治医名'},
+    {key:'allergy', label:'アレルギー・禁忌', type:'text', placeholder:'食物・薬剤など。なければ「なし」'}
+  ]},
+  { id:'mind_body', title:'心身機能・身体構造', fields:[
+    {key:'paralysis', label:'麻痺・拘縮', type:'textarea', placeholder:'部位・程度'},
+    {key:'cognition', label:'認知機能', type:'textarea', confirm:true, placeholder:'見当識・記憶・判断力。HDS-R等あれば点数も'},
+    {key:'bpsd', label:'認知症の行動・心理症状（BPSD）', type:'pills', options:['なし','徘徊','興奮・暴言','介護拒否','昼夜逆転','幻覚・妄想','帰宅願望','不潔行為']},
+    {key:'communication', label:'意思疎通・視聴覚', type:'textarea', placeholder:'会話・難聴・視力・失語など'},
+    {key:'pain', label:'痛み・その他症状', type:'text'}
+  ]},
+  { id:'adl', title:'活動（ADL）', note:'自宅生活時の状態を基準に記録します', fields:[
+    {key:'adl_eat', label:'食事', type:'pills', confirm:true, options:['自立','見守り','一部介助','全介助']},
+    {key:'adl_eat_note', label:'食事の詳細（形態・嚥下・食欲・介助方法など）', type:'textarea', placeholder:'例：きざみ食・とろみ付き。右手でスプーン自己摂取、後半疲労で介助。むせ込み時々あり。'},
+    {key:'adl_toilet', label:'排泄', type:'pills', confirm:true, options:['自立','見守り','一部介助','全介助']},
+    {key:'adl_toilet_note', label:'排泄の詳細（おむつ・尿器・誘導・失禁状況など）', type:'textarea', placeholder:'例：日中はリハビリパンツ＋パッド、夜間はテープ式。声かけ誘導でトイレ排泄可。便秘傾向で下剤調整中。'},
+    {key:'adl_bath', label:'入浴', type:'pills', confirm:true, options:['自立','見守り','一部介助','全介助']},
+    {key:'adl_bath_note', label:'入浴の詳細（浴槽またぎ・洗身・皮膚状態など）', type:'textarea', placeholder:'例：シャワーチェア使用。背部・下肢の洗身は介助。浴槽またぎは手すり使用で見守り。'},
+    {key:'adl_move', label:'移動', type:'pills', confirm:true, options:['自立','杖','歩行器','車いす','全介助']},
+    {key:'adl_move_note', label:'移動の詳細（歩行距離・ふらつき・転倒歴など）', type:'textarea', placeholder:'例：屋内は伝い歩き、屋外は車いす。直近3か月で転倒2回（居室・トイレ）。夜間のふらつき強い。'},
+    {key:'adl_transfer', label:'移乗', type:'pills', options:['自立','見守り','一部介助','全介助']},
+    {key:'adl_transfer_note', label:'移乗の詳細（介助量・立位保持・手順など）', type:'textarea', placeholder:'例：ベッド柵につかまり立位保持数秒可。方向転換時に一部介助。車いすブレーキ確認の声かけ必要。'},
+    {key:'adl_dress', label:'更衣', type:'pills', options:['自立','見守り','一部介助','全介助']},
+    {key:'adl_dress_note', label:'更衣の詳細（上衣・下衣別の介助量など）', type:'textarea', placeholder:'例：上衣はボタンかけのみ介助。下衣は立位不安定のため座位で全介助。'},
+    {key:'adl_groom', label:'整容', type:'pills', options:['自立','見守り','一部介助','全介助']},
+    {key:'adl_groom_note', label:'整容の詳細（洗面・整髪・口腔ケア・義歯など）', type:'textarea', placeholder:'例：洗面・整髪は声かけで自立。義歯（上下総義歯）着脱は自立、洗浄は介助。'},
+    {key:'adl_note', label:'ADL全体の補足', type:'textarea', placeholder:'各項目に収まらない全体的な傾向・変動・時間帯差など'}
+  ]},
+  { id:'participation', title:'参加', fields:[
+    {key:'hobby', label:'趣味・楽しみ', type:'textarea', placeholder:'これまで続けてきたこと・好きなこと'},
+    {key:'role', label:'家庭・社会での役割', type:'text', placeholder:'例：家事・地域活動・仕事'},
+    {key:'social', label:'人との交流', type:'textarea', placeholder:'友人・近所・サークルなど'}
+  ]},
+  { id:'environment', title:'環境因子', fields:[
+    {key:'family', label:'家族構成・キーパーソン', type:'textarea', confirm:true, placeholder:'同居家族・主介護者・連絡先となる人'},
+    {key:'house', label:'住環境', type:'textarea', placeholder:'戸建/集合・段差・手すり・トイレ等'},
+    {key:'caregiver', label:'自宅での介護者・介護力', type:'textarea', placeholder:'誰がどの程度介護できるか'},
+    {key:'service', label:'利用中の介護サービス', type:'textarea', placeholder:'デイ・訪問・福祉用具など'},
+    {key:'care_level', label:'要介護度', type:'pills', options:['要支援1','要支援2','要介護1','要介護2','要介護3','要介護4','要介護5','申請中']},
+    {key:'economic', label:'経済状況・負担段階', type:'text', placeholder:'負担限度額認定の有無など'}
+  ]},
+  { id:'personal', title:'個人因子', fields:[
+    {key:'life_history', label:'生活歴', type:'textarea', placeholder:'出身・職業歴・家族歴など人物理解に資する情報'},
+    {key:'character', label:'性格・価値観', type:'textarea', placeholder:'本人らしさ・大切にしていること'},
+    {key:'daily_rhythm', label:'生活リズム・習慣', type:'text', placeholder:'起床就寝・食事時間・こだわり'}
+  ]},
+  { id:'goal', title:'入所中の目標', fields:[
+    {key:'goal_main', label:'入所中の目標', type:'textarea', confirm:true, placeholder:'本人・家族と共有できる具体的な目標'},
+    {key:'goal_rehab', label:'リハビリ・自立支援の方針', type:'textarea'},
+    {key:'goal_issue', label:'当面の課題・留意点', type:'textarea', placeholder:'受け入れにあたり特に注意すべき点'}
+  ]}
+];
+
+// 保存キー（従来と同じもの＋追加分）
+const STORAGE_KEY = 'ooyake_assessment_v1';            // 従来と同じ
+const GAS_URL_KEY = 'ooyake_assessment_gas_url';       // 従来と同じ
+const ARCHIVE_KEY = 'ooyake_assessment_archive_v2';    // 退避した記録
+const BACKUP_KEY  = 'ooyake_assessment_v1_backup';     // 旧形式から移行する前の控え
+const AI_OPT_KEY  = 'ooyake_assessment_ai_opts';
+const SPEAKERS = ['本人','家族','職員','不明'];
+
+const CFG = Object.assign({
+  startTimeoutMs:8000,      // 開始の確認を待つ時間
+  stopTimeoutMs:4000,       // 停止時に最後の結果を待つ時間
+  abortGraceMs:1500,
+  restartDelayMs:400,       // 自然に切れたときの再開までの間隔
+  networkBackoffMs:[1500,4000,8000], // 通信エラー時の再接続間隔（3回まで）
+  maxNoSpeech:3,            // 無音での再開は3回まで
+  maxQuietRestarts:8,       // 結果が一度も届かない再開は8回まで
+  maxOtherRetry:2,
+  interimSaveMs:1500,
+  aiTimeoutSec:90,
+  archiveMax:5
+}, window.__TEST_CFG || {});
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const fieldByKey = {}, sectionByKey = {};
+SECTIONS.forEach(s=>s.fields.forEach(f=>{ fieldByKey[f.key]=f; sectionByKey[f.key]=s; }));
+
+let REC = null;                         // 現在の面接記録
+const SAVE = {ok:true, at:null};
+const STATS = {rejectedResults:0, staleAI:0};
+
+// ---------- 小さな道具 ----------
+const $ = id=>document.getElementById(id);
+const q = sel=>document.querySelector(sel);
+const qa = sel=>[...document.querySelectorAll(sel)];
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let uidSeq = 0;
+function uid(p){ return p+'_'+Date.now().toString(36)+'_'+(++uidSeq).toString(36)+Math.random().toString(36).slice(2,6); }
+const p2 = n=>String(n).padStart(2,'0');
+function fmtTime(ms){ const d=new Date(ms); return p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds()); }
+function fmtDateTime(ms){ const d=new Date(ms); return d.getFullYear()+'/'+p2(d.getMonth()+1)+'/'+p2(d.getDate())+' '+fmtTime(ms); }
+function fmtEl(ms){ const s=Math.max(0,Math.floor(ms/1000)); return p2(Math.floor(s/60))+':'+p2(s%60); }
+function ymd(){ const n=new Date(); return n.getFullYear()+p2(n.getMonth()+1)+p2(n.getDate()); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2600); }
+// 画面に残るお知らせ（消すまで残る）
+function notice(msg, kind, action){
+  const box=$('notices'); const d=document.createElement('div'); d.className='notice '+(kind||'');
+  const m=document.createElement('div'); m.className='notice-msg'; m.textContent=msg; d.appendChild(m);
+  if(action){ const a=document.createElement('button'); a.className='btn btn-secondary btn-small'; a.textContent=action.label; a.onclick=()=>{ d.remove(); action.on(); }; d.appendChild(a); }
+  const x=document.createElement('button'); x.className='btn btn-secondary btn-small'; x.textContent='消す'; x.onclick=()=>d.remove(); d.appendChild(x);
+  box.appendChild(d); while(box.children.length>5) box.firstChild.remove();
+  return d;
+}
+function download(name, text, type){
+  const blob=new Blob([text],{type:(type||'text/plain')+';charset=utf-8;'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ---------- 重ねる画面（モーダル） ----------
+function showModal(layer, opt){
+  const m=$(layer);
+  m.querySelector('.modal-title').textContent=opt.title||'';
+  const b=m.querySelector('.modal-body'); b.innerHTML=opt.html||'';
+  const f=m.querySelector('.modal-foot'); f.innerHTML='';
+  (opt.buttons||[]).forEach(bt=>{ const x=document.createElement('button'); x.className='btn '+(bt.cls||'btn-secondary'); x.textContent=bt.label; if(bt.id) x.id=bt.id; x.onclick=()=>bt.on&&bt.on(); f.appendChild(x); });
+  m.classList.toggle('wide',!!opt.wide);
+  m._onClose=opt.onClose||null; m._kind=opt.kind||'';
+  m.classList.add('show'); b.scrollTop=0;
+  if(opt.after) opt.after(b);
+}
+function hideModal(layer){ const m=$(layer); if(!m.classList.contains('show')) return; m.classList.remove('show'); const c=m._onClose; m._onClose=null; m._kind=''; if(c) c(); }
+function askConfirm(opt){
+  return new Promise(res=>{
+    let done=false; const fin=v=>{ if(done) return; done=true; hideModal('modal2'); res(v); };
+    showModal('modal2',{title:opt.title, html:opt.html, onClose:()=>{ if(!done){ done=true; res(false); } },
+      buttons:[{label:opt.cancel||'やめる', on:()=>fin(false), id:'cf-cancel'},{label:opt.ok||'はい', cls:opt.danger?'btn-danger':'btn-primary', on:()=>fin(true), id:'cf-ok'}]});
+  });
+}
+
+// =====================================================================
+// 記録の作成・読み込み・保存
+// =====================================================================
+function newRecord(){
+  return {v:2, recordId:uid('rec'), createdAt:Date.now(), data:{}, confirms:{}, aiDrafts:{},
+    aiOrigin:{}, aiMeta:{}, recheck:{}, utterances:[], pending:[], live:null, undo:[], redo:[],
+    ai:{batches:[]}, lastAddedAt:null};
+}
+function normalizeRecord(r){
+  const b=newRecord();
+  Object.keys(b).forEach(k=>{ if(r[k]===undefined || r[k]===null && k!=='live' && k!=='lastAddedAt') r[k]=b[k]; });
+  if(!r.ai || !Array.isArray(r.ai.batches)) r.ai={batches:[]};
+  ['utterances','pending','undo','redo'].forEach(k=>{ if(!Array.isArray(r[k])) r[k]=[]; });
+  r.utterances.forEach(u=>{ if(!SPEAKERS.includes(u.speaker)) u.speaker='不明'; if(!Array.isArray(u.edits)) u.edits=[]; if(u.orig==null) u.orig=u.text; });
+  // 前回、聞き取り途中のまま閉じた文章は「未確定」として戻す
+  if(r.live && r.live.text && String(r.live.text).trim()){
+    r.pending.push({id:uid('p'), text:String(r.live.text), target:r.live.target||{type:'conv'}, at:r.live.at||Date.now(), restored:true});
+  }
+  r.live=null;
+  return r;
+}
+// 旧形式（{data,confirms,aiDrafts}）を新形式へ。元のデータは控えとして別キーに残す
+function migrateLegacy(saved, raw){
+  let backedUp=false;
+  try{
+    let list=[]; try{ list=JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]'); if(!Array.isArray(list)) list=[]; }catch(_){ list=[]; }
+    list.push({at:Date.now(), raw}); while(list.length>3) list.shift();
+    localStorage.setItem(BACKUP_KEY, JSON.stringify(list)); backedUp=true;
+  }catch(_){}
+  const r=newRecord();
+  r.data=(saved && typeof saved.data==='object' && saved.data) ? saved.data : {};
+  r.confirms=(saved && typeof saved.confirms==='object' && saved.confirms) ? saved.confirms : {};
+  const old=(saved && typeof saved.aiDrafts==='object' && saved.aiDrafts) ? saved.aiDrafts : {};
+  Object.keys(old).forEach(k=>{ if(old[k]){ r.aiOrigin[k]=true; r.confirms[k]=false; } });
+  const vt=String(r.data.voice_transcript||'');
+  vt.split('\n').map(s=>s.trim()).filter(Boolean).forEach(line=>{
+    r.utterances.push({id:uid('u'), t:null, el:null, speaker:'不明', text:line, orig:line, edits:[], src:'migrated'});
+  });
+  return {rec:r, backedUp};
+}
+function loadRecord(){
+  let raw=null;
+  try{ raw=localStorage.getItem(STORAGE_KEY); }catch(e){ notice('この端末の保存領域を読めませんでした。入力はできますが、保存されない場合があります。','err'); }
+  if(!raw){ REC=newRecord(); return; }
+  let saved=null;
+  try{ saved=JSON.parse(raw); }catch(e){
+    try{ localStorage.setItem(BACKUP_KEY+'_broken', raw); }catch(_){}
+    notice('保存されていた記録を読み取れませんでした（データの形式が壊れています）。元のデータは控えとして残し、新しい記録を開きました。','err');
+    REC=newRecord(); return;
+  }
+  if(saved && saved.v===2 && saved.recordId){ REC=normalizeRecord(saved); }
+  else {
+    const m=migrateLegacy(saved||{}, raw); REC=m.rec;
+    const has=Object.keys(REC.data).some(k=>String(REC.data[k]||'').trim()!=='');
+    if(has) notice('以前の形式で保存されていた記録を読み込みました。'+(m.backedUp?'元のデータは控えとして残しています（「記録の退避・復元」から書き出せます）。':'元のデータの控えは作成できませんでした。'),'');
+  }
+  if(REC.pending.some(p=>p.restored)) notice('前回、聞き取りの途中だった文章を「未確定」として戻しました。会話の記録の下で、採用するか破棄するかを選んでください。','warn');
+}
+function syncDerived(){
+  // 従来版との互換：voice_transcript と aiDrafts を同じ形で持ち続ける
+  REC.data.voice_transcript = REC.utterances.map(u=>u.text).join('\n') + (REC.utterances.length?'\n':'');
+  const d={}; Object.keys(REC.aiOrigin).forEach(k=>{ if(REC.aiOrigin[k] && !REC.confirms[k]) d[k]=true; });
+  REC.aiDrafts=d;
+}
+function save(silent){
+  syncDerived();
+  let ok=true;
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(REC)); }catch(e){ ok=false; }
+  SAVE.ok=ok; if(ok) SAVE.at=Date.now();
+  renderSaveState();
+  if(!silent) toast(ok?'一時保存しました':'保存に失敗しました');
+  return ok;
+}
+function renderSaveState(){
+  const el=$('save-state');
+  if(SAVE.ok){ el.className='sb-item save-ok'; el.textContent = SAVE.at ? '保存：保存済み（'+fmtTime(SAVE.at)+'）' : '保存：—'; }
+  else { el.className='sb-item save-ng'; el.textContent='保存：失敗（未保存の内容があります）'; }
+  $('save-banner').classList.toggle('show', !SAVE.ok);
+}
+function hasContent(r){
+  if(r.utterances.length || r.pending.length) return true;
+  return Object.keys(r.data).some(k=>k!=='date' && k!=='voice_transcript' && String(r.data[k]||'').trim()!=='');
+}
+
+// =====================================================================
+// 入力欄の描画と操作
+// =====================================================================
+function buildSections(){
+  $('sections').innerHTML = SECTIONS.map(sec=>{
+    const note = sec.note ? `<div class="hint" style="margin-bottom:10px;">${esc(sec.note)}</div>` : '';
+    return `<div class="section">
+      <div class="section-head" data-toggle="${sec.id}"><span>${esc(sec.title)}</span><span id="chev-${sec.id}">閉じる ▲</span></div>
+      <div class="section-body" id="body-${sec.id}">${note}${sec.fields.map(renderField).join('')}</div>
+    </div>`;
+  }).join('');
+}
+function renderField(f){
+  const k=f.key, ph=esc(f.placeholder||'');
+  const mic=`<button type="button" class="btn btn-secondary btn-small mic-btn" data-mic="${k}">音声入力</button>`;
+  let control;
+  if(f.type==='textarea') control=`<div class="field-line"><textarea class="field-control" data-key="${k}" placeholder="${ph}"></textarea>${mic}</div><div class="field-interim" id="fi-${k}"></div>`;
+  else if(f.type==='pills') control=`<div class="chk-row" data-pillgroup="${k}">${f.options.map(o=>`<label class="chk-pill"><input type="checkbox" data-pill="${k}" value="${esc(o)}">${esc(o)}</label>`).join('')}</div>`;
+  else control=`<div class="field-line"><input class="field-control" data-key="${k}" placeholder="${ph}">${mic}</div><div class="field-interim" id="fi-${k}"></div>`;
+  return `<div class="field" id="field-${k}">
+    <div class="field-label"><span>${esc(f.label)}</span>${f.confirm?'<span class="req">要確認</span>':''}<span id="chips-${k}"></span>
+      <label class="chk-confirm hide" id="cfl-${k}"><input type="checkbox" data-confirm="${k}"> 確認済</label></div>
+    ${control}</div>`;
+}
+function autoGrow(el){ el.style.height='auto'; el.style.height=Math.max(44, el.scrollHeight+2)+'px'; }
+function autoGrowAll(){ qa('textarea.field-control').forEach(autoGrow); }
+
+function setFieldValue(key, val){
+  REC.data[key]=val;
+  const f=fieldByKey[key];
+  if(f && f.type==='pills'){
+    const vals=String(val||'').split('、');
+    qa(`[data-pill="${key}"]`).forEach(p=>{ p.checked=vals.includes(p.value); p.closest('.chk-pill').classList.toggle('checked',p.checked); });
+  } else {
+    const el=q(`[data-key="${key}"]`); if(el){ el.value=val; if(el.tagName==='TEXTAREA') autoGrow(el); }
+  }
+}
+// 内容が変わったとき：確認済みなら「再確認が必要」へ戻す（AI下書きの未確認は解除しない）
+function markEdited(key){
+  if(!fieldByKey[key]) return;
+  if(REC.confirms[key]){ REC.confirms[key]=false; REC.recheck[key]=true; }
+  renderFieldStatus(key);
+}
+function renderFieldStatus(key){
+  const f=fieldByKey[key]; if(!f) return;
+  const aiUnconf = !!REC.aiOrigin[key] && !REC.confirms[key];
+  const re = !!REC.recheck[key] && !REC.confirms[key];
+  const chips=[];
+  if(aiUnconf) chips.push('<span class="chip chip-ai">AI下書き・未確認</span>');
+  if(aiUnconf && REC.aiMeta[key] && REC.aiMeta[key].noev) chips.push('<span class="chip chip-re">根拠の発言を確認できません</span>');
+  if(re) chips.push('<span class="chip chip-re">変更あり・再確認が必要</span>');
+  if(REC.aiOrigin[key] && REC.confirms[key]) chips.push('<span class="chip chip-ok">AI下書き・確認済</span>');
+  if(REC.aiMeta[key]) chips.push(`<button type="button" class="link-btn" data-ev="${key}">元の発言を見る</button>`);
+  $('chips-'+key).innerHTML=chips.join(' ');
+  const show = !!f.confirm || !!REC.aiOrigin[key] || !!REC.recheck[key];
+  $('cfl-'+key).classList.toggle('hide', !show);
+  const c=q(`[data-confirm="${key}"]`); if(c) c.checked=!!REC.confirms[key];
+  const target = q(`[data-key="${key}"]`) || q(`[data-pillgroup="${key}"]`);
+  if(target) target.classList.toggle('ai-draft', aiUnconf);
+}
+function unconfirmedAIKeys(){ return Object.keys(REC.aiOrigin).filter(k=>REC.aiOrigin[k] && !REC.confirms[k] && fieldByKey[k]); }
+function updateProgress(){
+  const cf=SECTIONS.flatMap(s=>s.fields).filter(f=>f.confirm);
+  let done=0; cf.forEach(f=>{ if(String(REC.data[f.key]||'').trim()!=='' && REC.confirms[f.key]) done++; });
+  const pct=cf.length?Math.round(done/cf.length*100):0;
+  const ai=unconfirmedAIKeys().length;
+  $('progress-text').textContent=pct+'%（要確認 '+done+'/'+cf.length+'）'+(ai?'　AI下書きの未確認 '+ai+'件':'');
+  $('progress-fill').style.width=pct+'%';
+}
+function attachFormEvents(){
+  document.addEventListener('input',e=>{
+    const el=e.target; if(!el.dataset || !el.dataset.key) return;
+    const k=el.dataset.key; REC.data[k]=el.value; if(el.tagName==='TEXTAREA') autoGrow(el);
+    markEdited(k); updateProgress(); save(true);
+  });
+  document.addEventListener('change',e=>{
+    const el=e.target; if(!el.dataset) return;
+    if(el.dataset.key && el.tagName==='SELECT'){ REC.data[el.dataset.key]=el.value; save(true); }
+    else if(el.dataset.pill){
+      const g=el.dataset.pill;
+      REC.data[g]=qa(`[data-pill="${g}"]`).filter(x=>x.checked).map(x=>x.value).join('、');
+      el.closest('.chk-pill').classList.toggle('checked',el.checked);
+      markEdited(g); updateProgress(); save(true);
+    } else if(el.dataset.confirm){
+      const k=el.dataset.confirm; REC.confirms[k]=el.checked; if(el.checked) delete REC.recheck[k];
+      renderFieldStatus(k); updateProgress(); save(true);
+    }
+  });
+  $('sections').addEventListener('click',e=>{
+    const t=e.target.closest('[data-toggle],[data-mic],[data-ev]'); if(!t) return;
+    if(t.dataset.toggle){
+      const id=t.dataset.toggle, body=$('body-'+id); body.classList.toggle('collapsed');
+      $('chev-'+id).textContent=body.classList.contains('collapsed')?'開く ▼':'閉じる ▲';
+      if(!body.classList.contains('collapsed')) body.querySelectorAll('textarea.field-control').forEach(autoGrow);
+    } else if(t.dataset.mic){ onFieldMic(t.dataset.mic); }
+    else if(t.dataset.ev){ showFieldEvidence(t.dataset.ev); }
+  });
+}
+function renderForm(){
+  qa('[data-key]').forEach(el=>{ el.value = REC.data[el.dataset.key]!=null ? REC.data[el.dataset.key] : ''; });
+  SECTIONS.forEach(s=>s.fields.forEach(f=>{ if(f.type==='pills') setFieldValue(f.key, REC.data[f.key]||''); renderFieldStatus(f.key); }));
+  autoGrowAll(); updateProgress();
+}
+
+// =====================================================================
+// 音声入力（ブラウザーの音声認識）
+//   状態：idle 待機中 / preparing 準備中 / listening 聞き取り中 / paused 一時停止
+//         stopping 停止処理中 / ended 終了 / error エラー
+//   ・結果は「開始したときの面接記録」と「開始したときの入力先」に結び付ける
+//   ・クリアされた記録の結果は受け付けない（discarded）。通常の終了では最後の結果まで受け取る
+// =====================================================================
+const STATE_LABEL={idle:'待機中',preparing:'準備中',listening:'聞き取り中',paused:'一時停止',stopping:'停止処理中',ended:'終了',error:'エラー'};
+const STATE_MARK={idle:'○',preparing:'…',listening:'●',paused:'‖',stopping:'…',ended:'■',error:'！'};
+const ERR_GUIDE={
+  'unsupported':'このブラウザーは音声入力に対応していません。Chrome または Edge で開き直してください。手入力・保存・印刷はこのまま使えます。',
+  'mic-denied':'マイクの使用が許可されていません。アドレス欄の左にあるマーク（鍵や設定の形）を押し、「マイク」を「許可」に変えてから、もう一度開始ボタンを押してください。',
+  'mic-missing':'マイクを使えませんでした。マイクがつながっているか、会議アプリなど他のアプリがマイクを使っていないかを確かめてから、もう一度開始ボタンを押してください。',
+  'network':'音声認識の通信がつながりません（再接続を3回試しました）。Wi-Fiなどの接続を確かめてから、開始ボタンを押してください。それまでは手入力で記録できます。',
+  'start-failed':'音声入力を開始できませんでした。数秒待ってから、もう一度開始ボタンを押してください。くり返す場合はページを再読み込みし、他のタブで音声入力を使っていないか確かめてください。',
+  'lang':'このブラウザーでは日本語の音声入力を使えません。Chrome または Edge を使ってください。',
+  'unknown':'音声入力でエラーが起きました。もう一度開始ボタンを押してください。くり返す場合は手入力に切り替えてください。'
+};
+const SP={state:'idle', detail:'', sess:null, engine:null, engSeq:0, tStart:null, tStop:null, tStop2:null, tRetry:null, tLive:null};
+
+function targetLabel(t){ if(!t) return '—'; if(t.type==='conv') return '会話の記録'; const f=fieldByKey[t.key]; return f ? sectionByKey[t.key].title+'／'+f.label : t.key; }
+function sameTarget(a,b){ return a && b && a.type===b.type && (a.key||'')===(b.key||''); }
+function setState(st, detail){ SP.state=st; SP.detail=detail||''; renderVoice(); }
+function clearVoiceTimers(){ ['tStart','tStop','tStop2','tRetry'].forEach(k=>{ clearTimeout(SP[k]); SP[k]=null; }); }
+
+function startVoice(target){
+  if(!SR){ SP.detail=ERR_GUIDE.unsupported; renderVoice(); return false; }
+  const st=SP.state;
+  if(st==='preparing' || st==='stopping') return false;           // 連打・処理中は受け付けない
+  if(st==='listening'){
+    if(sameTarget(SP.sess.target,target)) return false;
+    return finishVoice('end', ()=>startVoice(target));              // 入力先の切り替え：前の欄を確定してから
+  }
+  if(st==='paused' && SP.sess){
+    if(sameTarget(SP.sess.target,target)){ const p=SP.sess; p.intent='run'; p.noSpeech=p.netRetry=p.quiet=p.other=0; launchEngine(SP.sess,'再開の準備をしています'); return true; }
+    SP.sess=null;                                                   // 別の入力先：前の分は終了済みとして閉じる
+  }
+  const sess={id:uid('s'), recordId:REC.recordId, target, intent:'run', discarded:false, startedAt:null,
+    interim:'', chunks:0, noSpeech:0, netRetry:0, quiet:0, other:0, after:null};
+  SP.sess=sess;
+  launchEngine(sess,'マイクと音声認識を準備しています。「聞き取り中」に変わってから話してください');
+  return true;
+}
+function launchEngine(sess, detail){
+  clearVoiceTimers();
+  setState('preparing', detail);
+  let r;
+  try{ r=new SR(); }catch(e){ return failVoice(sess,'start-failed'); }
+  const eng={r, id:++SP.engSeq, sess, committed:new Set(), started:false, ended:false, err:null, gotResult:false};
+  SP.engine=eng;
+  r.lang='ja-JP'; r.continuous=true; r.interimResults=true;
+  r.onstart=()=>{ if(eng.ended || eng!==SP.engine) return; markStarted(eng); };
+  r.onresult=e=>onVoiceResult(eng,e);
+  r.onerror=e=>{ if(!eng.ended && eng.err!=='start-timeout') eng.err=(e && e.error) || 'unknown'; };
+  r.onend=()=>onEngineEnd(eng);
+  try{ r.start(); }catch(e){ eng.ended=true; SP.engine=null; return failVoice(sess,'start-failed'); }
+  SP.tStart=setTimeout(()=>{
+    if(eng.started || eng.ended) return;
+    eng.err='start-timeout'; try{ r.abort(); }catch(_){}
+    onEngineEnd(eng);
+  }, CFG.startTimeoutMs);
+}
+// 実際に開始が確認できてから「聞き取り中」にする
+function markStarted(eng){
+  if(eng.started) return; eng.started=true;
+  clearTimeout(SP.tStart); SP.tStart=null;
+  const sess=eng.sess; if(sess.startedAt==null) sess.startedAt=Date.now();
+  if(sess===SP.sess && sess.intent==='run') setState('listening','話した内容は、確定すると自動で保存されます');
+}
+function onVoiceResult(eng, e){
+  const sess=eng.sess;
+  // 取り違え防止：クリアされた記録・別の面接記録の結果は受け付けない
+  if(sess.discarded || sess.recordId!==REC.recordId){ STATS.rejectedResults++; return; }
+  if(!eng.started && eng===SP.engine && !eng.ended) markStarted(eng);
+  let interim='';
+  for(let i=e.resultIndex; i<e.results.length; i++){
+    const res=e.results[i]; const t=(res && res[0] && res[0].transcript) || '';
+    if(res.isFinal){
+      if(eng.committed.has(i)) continue;        // 同じ認識結果の二重追加を防ぐ（同じ言葉の言い直しは別の結果なので残る）
+      eng.committed.add(i);
+      const txt=t.trim(); if(txt) commitFinal(sess, txt);
+    } else interim+=t;
+  }
+  eng.gotResult=true; sess.noSpeech=0; sess.netRetry=0; sess.quiet=0; sess.other=0;
+  sess.interim=interim;
+  renderInterim(); scheduleLiveSave();
+}
+function commitFinal(sess, text){
+  const now=Date.now();
+  if(sess.target.type==='conv'){
+    const live = sess===SP.sess;
+    addUtterance(text,{el:sess.startedAt!=null?now-sess.startedAt:null, speaker:live?$('sp-preset').value:'不明', sid:sess.id, src:'voice'});
+  } else {
+    appendToField(sess.target.key, text, sess.chunks>0);
+    sess.chunks++;
+  }
+}
+function onEngineEnd(eng){
+  if(eng.ended) return; eng.ended=true;
+  const sess=eng.sess;
+  if(SP.engine===eng){ SP.engine=null; clearTimeout(SP.tStart); clearTimeout(SP.tStop); clearTimeout(SP.tStop2); SP.tStart=SP.tStop=SP.tStop2=null; }
+  if(sess.discarded || sess!==SP.sess) return;
+  if(sess.intent!=='run'){ completeFinish(sess); return; }
+  // 利用者が止めていないのに終わった場合：原因に応じて再開・一時停止・エラーを分ける
+  let err=eng.err; if(!err && !eng.started) err='start-failed';
+  stashInterim(sess);
+  if(err==='not-allowed' || err==='service-not-allowed') return failVoice(sess,'mic-denied');
+  if(err==='audio-capture') return failVoice(sess,'mic-missing');
+  if(err==='language-not-supported') return failVoice(sess,'lang');
+  if(err==='start-timeout' || err==='start-failed') return failVoice(sess,'start-failed');
+  if(err==='network'){
+    if(sess.netRetry<CFG.networkBackoffMs.length){
+      const wait=CFG.networkBackoffMs[sess.netRetry++];
+      return retryLater(sess, wait, '通信が切れました。自動で再接続します（'+sess.netRetry+'回目／最大'+CFG.networkBackoffMs.length+'回、約'+Math.ceil(wait/1000)+'秒後）');
+    }
+    return failVoice(sess,'network');
+  }
+  if(err==='no-speech'){
+    if(++sess.noSpeech>=CFG.maxNoSpeech) return autoPause(sess,'声が聞き取れない状態が続いたため、一時停止しました。マイクの位置や音量を確かめて「再開」を押してください。');
+    return retryLater(sess, CFG.restartDelayMs, '声が聞こえません。聞き取りを続けます（'+sess.noSpeech+'回目／'+CFG.maxNoSpeech+'回で一時停止）');
+  }
+  if(err==='aborted') return autoPause(sess,'音声入力が中断されました（他のタブやアプリがマイクを使った可能性があります）。「再開」を押すと続きから聞き取ります。');
+  if(err){
+    if(++sess.other>CFG.maxOtherRetry) return failVoice(sess,'unknown');
+    return retryLater(sess, CFG.restartDelayMs*2, '音声入力が切れたため、つなぎ直しています');
+  }
+  // エラーなしで自然に切れた（一定時間で切れるブラウザーの動き）
+  if(!eng.gotResult && ++sess.quiet>=CFG.maxQuietRestarts) return autoPause(sess,'しばらく声が聞き取れなかったため、一時停止しました。「再開」を押すと続きから聞き取ります。');
+  retryLater(sess, CFG.restartDelayMs, '聞き取りをつなぎ直しています');
+}
+function retryLater(sess, wait, msg){
+  setState('preparing', msg);
+  SP.tRetry=setTimeout(()=>{ SP.tRetry=null; if(sess===SP.sess && !sess.discarded && sess.intent==='run') launchEngine(sess, msg); }, wait);
+}
+// 確定しなかった文章は「保存済み」にせず、「未確定」として残す
+function stashInterim(sess){
+  const t=(sess.interim||'').trim(); sess.interim='';
+  if(t && sess.recordId===REC.recordId && !sess.discarded){ REC.pending.push({id:uid('p'), text:t, target:sess.target, at:Date.now()}); renderPending(); }
+  REC.live=null;
+}
+function autoPause(sess, msg){ stashInterim(sess); sess.intent='pause'; const ok=save(true); setState('paused', msg+(ok?'':'（保存に失敗しています）')); }
+function failVoice(sess, code){
+  stashInterim(sess); clearVoiceTimers();
+  if(SP.sess===sess) SP.sess=null;
+  save(true); $('sp-preset').value='不明';
+  setState('error', ERR_GUIDE[code]||ERR_GUIDE.unknown);
+  return false;
+}
+// 一時停止・終了：最後の認識結果を受け取り、保存してから表示を切り替える
+function finishVoice(intent, after){
+  const sess=SP.sess, st=SP.state;
+  if(!sess || st==='stopping') return false;
+  if(st==='paused'){
+    if(intent==='end'){ SP.sess=null; $('sp-preset').value='不明'; setState('ended','音声入力を終了しました。'); if(after) after(); }
+    return true;
+  }
+  if(st!=='listening' && st!=='preparing') return false;
+  sess.intent=intent; sess.after=after||null;
+  clearTimeout(SP.tRetry); SP.tRetry=null; clearTimeout(SP.tStart); SP.tStart=null;
+  const eng=SP.engine;
+  if(!eng || eng.ended){ completeFinish(sess); return true; }
+  setState('stopping','最後の認識結果を受け取っています。そのままお待ちください');
+  try{ if(eng.started) eng.r.stop(); else eng.r.abort(); }catch(_){}
+  SP.tStop=setTimeout(()=>{
+    if(eng.ended) return;
+    try{ eng.r.abort(); }catch(_){}
+    SP.tStop2=setTimeout(()=>{ if(!eng.ended) onEngineEnd(eng); }, CFG.abortGraceMs);
+  }, CFG.stopTimeoutMs);
+  return true;
+}
+function completeFinish(sess){
+  const hadInterim=!!(sess.interim||'').trim();
+  stashInterim(sess);
+  const ok=save(true);                       // 保存してから完了表示にする
+  const tail=(ok?'確定した文章は保存済みです。':'保存に失敗しています。上の赤い案内を確認してください。')+(hadInterim?'確定しなかった文章が「未確定」に残っています。':'');
+  $('sp-preset').value='不明';
+  if(sess.intent==='pause') setState('paused','一時停止しました。'+tail+'「再開」で続きから聞き取ります。');
+  else { if(SP.sess===sess) SP.sess=null; setState('ended','音声入力を終了しました。'+tail); }
+  const after=sess.after; sess.after=null;
+  if(after) after();
+}
+// 新規・クリア・記録の入れ替え：進行中の音声入力を破棄し、遅れて届く結果を受け付けない
+function discardVoice(){
+  clearVoiceTimers(); clearTimeout(SP.tLive); SP.tLive=null;
+  const sess=SP.sess, eng=SP.engine;
+  if(sess){ sess.discarded=true; sess.after=null; sess.interim=''; }
+  SP.sess=null; SP.engine=null;
+  if(eng && !eng.ended){ eng.ended=true; eng.sess.discarded=true; try{ eng.r.abort(); }catch(_){} }
+  $('sp-preset').value='不明';
+  setState('idle','');
+}
+function scheduleLiveSave(){
+  if(SP.tLive) return;
+  SP.tLive=setTimeout(()=>{
+    SP.tLive=null; const s=SP.sess;
+    REC.live=(s && !s.discarded && s.recordId===REC.recordId && s.interim.trim()) ? {text:s.interim, target:s.target, at:Date.now()} : null;
+    save(true);
+  }, CFG.interimSaveMs);
+}
+function onFieldMic(key){
+  const s=SP.sess;
+  if(s && s.target.type==='field' && s.target.key===key && SP.state!=='ended' && SP.state!=='error' && SP.state!=='idle'){
+    finishVoice('end'); return;               // 同じ欄のボタンをもう一度押すと終了
+  }
+  startVoice({type:'field', key});
+}
+let lastInterimEl=null;
+function renderInterim(){
+  if(lastInterimEl){ lastInterimEl.textContent=''; lastInterimEl=null; }
+  const s=SP.sess, conv=$('conv-interim');
+  const txt=s?s.interim:'';
+  if(s && s.target.type==='field'){
+    const el=$('fi-'+s.target.key);
+    if(el && (SP.state==='listening'||SP.state==='stopping'||SP.state==='preparing')){ el.textContent = txt ? '【未確定】'+txt : (SP.state==='listening'?'この欄へ追記します。話してください（確定した文章だけが欄に入ります）':''); lastInterimEl=el; }
+    conv.textContent='（会話の記録は聞き取っていません。入力先：'+targetLabel(s.target)+'）';
+  } else if(s && txt){ conv.textContent=txt; }
+  else conv.textContent = (s && SP.state==='listening') ? '（聞き取っています…）' : '（聞き取り中の文章は、確定するまでここに表示されます。保存はされません）';
+}
+function renderVoice(){
+  const st=SP.state, sess=SP.sess, chip=$('sp-state');
+  if(!SR){ chip.dataset.state='error'; chip.textContent='！ 音声入力：利用できません（非対応のブラウザー）'; }
+  else { chip.dataset.state=st; chip.textContent=STATE_MARK[st]+' 音声入力：'+STATE_LABEL[st]; }
+  const d=$('sp-detail'); d.textContent=SP.detail||(!SR?ERR_GUIDE.unsupported:''); d.classList.toggle('err', st==='error'||!SR);
+  $('sp-target').textContent = sess ? targetLabel(sess.target) : '—';
+  const convActive = !!sess && sess.target.type==='conv' && (st==='listening'||st==='paused');
+  $('btn-start').disabled = !SR || st==='preparing' || st==='stopping' || convActive;
+  $('btn-pause').disabled = st!=='listening';
+  $('btn-resume').disabled = st!=='paused';
+  $('btn-end').disabled = !(st==='listening'||st==='paused'||st==='preparing');
+  $('btn-end').textContent = st==='preparing' ? '中止' : '終了';
+  const busy = st==='preparing'||st==='listening'||st==='stopping'||st==='paused';
+  qa('[data-mic]').forEach(b=>{
+    const k=b.dataset.mic, active = busy && !!sess && sess.target.type==='field' && sess.target.key===k;
+    b.classList.toggle('active',active);
+    b.textContent = active ? STATE_LABEL[st]+'（押すと終了）' : '音声入力';
+    b.disabled = !SR || st==='stopping' || (st==='preparing' && !active);
+    $('field-'+k).classList.toggle('voice-target',active);
+  });
+  renderInterim(); renderLast();
+}
+function renderLast(){ $('sp-last').textContent = REC && REC.lastAddedAt ? fmtTime(REC.lastAddedAt) : '—'; }
+
+// =====================================================================
+// 会話の記録（発言ごとの文字起こし）
+// =====================================================================
+let newUttCount=0;
+function uttTimeLabel(u){ if(!u.t) return '時刻不明'; return fmtTime(u.t)+(u.el!=null?'（開始から'+fmtEl(u.el)+'）':''); }
+function listAtBottom(){ const l=$('utt-list'); return l.scrollHeight-l.scrollTop-l.clientHeight<48; }
+function addUtterance(text, o){
+  const u={id:uid('u'), t:Date.now(), el:o.el==null?null:o.el, speaker:SPEAKERS.includes(o.speaker)?o.speaker:'不明',
+    text, orig:text, edits:[], src:o.src||'voice', sid:o.sid||null};
+  REC.utterances.push(u); REC.lastAddedAt=u.t;
+  pushUndo({type:'utt', id:u.id});
+  appendUttRow(u);
+  save(true); renderLast(); renderAIBtns();
+  return u;
+}
+function appendUttRow(u){
+  const l=$('utt-list'); const stick=listAtBottom();
+  const e=l.querySelector('.utt-empty'); if(e) e.remove();
+  l.appendChild(uttRowEl(u));
+  // 読み返している最中は、表示位置を動かさない
+  if(stick){ l.scrollTop=l.scrollHeight; } else { newUttCount++; const b=$('btn-new-utt'); b.textContent='新しい発言 '+newUttCount+'件（押すと最新を表示）'; b.classList.add('show'); }
+}
+function uttRowEl(u){ const d=document.createElement('div'); d.className='utt'; d.dataset.id=u.id; fillUttRow(d,u); return d; }
+const SRC_LABEL={migrated:'旧形式から移行', manual:'手入力', pending:'未確定から採用'};
+function fillUttRow(d,u){
+  const edited=u.edits.length>0;
+  let h=`<div class="utt-meta"><span class="utt-time">${esc(uttTimeLabel(u))}</span>
+    <span class="sp-btns" role="group" aria-label="話者">${SPEAKERS.map(s=>`<button type="button" class="sp-btn${u.speaker===s?' on':''}" data-sp="${s}" aria-pressed="${u.speaker===s}">${s}</button>`).join('')}</span>
+    <span class="chip chip-ok">確定</span>`;
+  if(SRC_LABEL[u.src]) h+=`<span class="chip chip-mute">${SRC_LABEL[u.src]}</span>`;
+  if(edited) h+=`<span class="chip chip-ai">修正あり</span><button type="button" class="link-btn" data-uact="orig">${d.dataset.orig?'修正前を閉じる':'修正前を見る'}</button>`;
+  h+=`<span class="utt-actions"><button type="button" class="link-btn" data-uact="edit">修正</button><button type="button" class="link-btn" data-uact="del">削除</button></span></div>`;
+  if(d.dataset.editing){
+    h+=`<textarea class="field-control" data-uedit style="margin-top:6px;">${esc(u.text)}</textarea>
+      <div class="conv-row" style="margin:6px 0 0;"><button type="button" class="btn btn-primary btn-small" data-uact="save">修正を保存</button><button type="button" class="btn btn-secondary btn-small" data-uact="cancel">やめる</button></div>`;
+  } else h+=`<div class="utt-text">${esc(u.text)}</div>`;
+  if(edited && d.dataset.orig){
+    h+=`<div class="utt-orig"><b>最初の認識結果：</b>${esc(u.orig)}`+u.edits.map((e,i)=>i===0?'':`\n<b>${esc(fmtTime(e.at))} の修正前：</b>${esc(e.from)}`).join('')+`\n<b>最後の修正：</b>${esc(fmtDateTime(u.edits[u.edits.length-1].at))}</div>`;
+  }
+  d.innerHTML=h;
+  const ta=d.querySelector('[data-uedit]'); if(ta) autoGrow(ta);
+}
+function renderUttList(){
+  const l=$('utt-list'), top=l.scrollTop; l.innerHTML='';
+  if(!REC.utterances.length) l.innerHTML='<div class="utt-empty">まだ発言の記録はありません。上の「音声入力開始（会話の記録）」を押すと、確定した発言がここに順に並びます。時刻は、文章が確定した時刻です（話し始めた時刻ではありません）。</div>';
+  else REC.utterances.forEach(u=>l.appendChild(uttRowEl(u)));
+  l.scrollTop=top; newUttCount=0; $('btn-new-utt').classList.remove('show');
+}
+function attachUttEvents(){
+  const l=$('utt-list');
+  l.addEventListener('click',e=>{
+    const row=e.target.closest('.utt'); if(!row) return;
+    const u=REC.utterances.find(x=>x.id===row.dataset.id); if(!u) return;
+    const sp=e.target.closest('[data-sp]'), act=e.target.closest('[data-uact]');
+    if(sp){ u.speaker=sp.dataset.sp; u.spBy='staff'; fillUttRow(row,u); save(true); return; }
+    if(!act) return;
+    const a=act.dataset.uact;
+    if(a==='edit'){ row.dataset.editing='1'; fillUttRow(row,u); const ta=row.querySelector('[data-uedit]'); if(ta) ta.focus({preventScroll:true}); }
+    else if(a==='cancel'){ delete row.dataset.editing; fillUttRow(row,u); }
+    else if(a==='save'){
+      const v=row.querySelector('[data-uedit]').value.trim();
+      if(v==='' ){ toast('空にはできません。消す場合は「削除」を押してください'); return; }
+      if(v!==u.text){ u.edits.push({at:Date.now(), from:u.text}); u.text=v; }
+      delete row.dataset.editing; fillUttRow(row,u); save(true);
+    }
+    else if(a==='orig'){ if(row.dataset.orig) delete row.dataset.orig; else row.dataset.orig='1'; fillUttRow(row,u); }
+    else if(a==='del'){
+      const idx=REC.utterances.indexOf(u); REC.utterances.splice(idx,1);
+      pushUndo({type:'uttdel', utt:u, index:idx}); row.remove(); if(!REC.utterances.length) renderUttList();
+      save(true); renderAIBtns(); toast('発言を削除しました（「直前の入力を取り消す」で戻せます）');
+    }
+  });
+  l.addEventListener('scroll',()=>{ if(listAtBottom()){ newUttCount=0; $('btn-new-utt').classList.remove('show'); } });
+  $('btn-new-utt').onclick=()=>{ l.scrollTop=l.scrollHeight; };
+}
+// 欄への直接入力：既存の文章に追記する
+function appendToField(key, text, sameSession){
+  const f=fieldByKey[key]; if(!f) return;
+  const before=String(REC.data[key]||'');
+  let sep=''; if(before) sep = sameSession ? ' ' : (f.type==='textarea' ? (before.endsWith('\n')?'':'\n') : ' ');
+  const after=before+sep+text;
+  setFieldValue(key, after); markEdited(key);
+  REC.lastAddedAt=Date.now();
+  pushUndo({type:'field', key, before, after});
+  updateProgress(); save(true); renderLast();
+}
+// ---------- 取り消す／元に戻す ----------
+function pushUndo(op){ REC.undo.push(op); if(REC.undo.length>100) REC.undo.shift(); REC.redo=[]; renderUndoBtns(); }
+function renderUndoBtns(){ $('btn-undo').disabled=!REC.undo.length; $('btn-redo').disabled=!REC.redo.length; }
+function undoLast(){
+  const op=REC.undo.pop(); if(!op) return;
+  if(op.type==='utt'){
+    const i=REC.utterances.findIndex(u=>u.id===op.id);
+    if(i<0){ toast('取り消す発言が見つかりません'); renderUndoBtns(); return; }
+    op.utt=REC.utterances.splice(i,1)[0]; op.index=i; renderUttList(); toast('直前の発言を取り消しました');
+  } else if(op.type==='uttdel'){
+    REC.utterances.splice(Math.min(op.index,REC.utterances.length),0,op.utt); renderUttList(); toast('削除した発言を戻しました');
+  } else if(op.type==='field'){
+    if(String(REC.data[op.key]||'')!==op.after){ toast('その欄は後から書き換えられているため、自動では取り消せません'); renderUndoBtns(); save(true); return; }
+    setFieldValue(op.key, op.before); markEdited(op.key); updateProgress(); toast('「'+fieldByKey[op.key].label+'」への直前の音声入力を取り消しました');
+  }
+  REC.redo.push(op); renderUndoBtns(); renderAIBtns(); save(true);
+}
+function redoLast(){
+  const op=REC.redo.pop(); if(!op) return;
+  if(op.type==='utt'){ REC.utterances.splice(Math.min(op.index,REC.utterances.length),0,op.utt); renderUttList(); }
+  else if(op.type==='uttdel'){ const i=REC.utterances.findIndex(u=>u.id===op.utt.id); if(i>=0) REC.utterances.splice(i,1); renderUttList(); }
+  else if(op.type==='field'){
+    if(String(REC.data[op.key]||'')!==op.before){ toast('その欄は後から書き換えられているため、元に戻せません'); renderUndoBtns(); save(true); return; }
+    setFieldValue(op.key, op.after); markEdited(op.key); updateProgress();
+  }
+  REC.undo.push(op); renderUndoBtns(); renderAIBtns(); save(true); toast('元に戻しました');
+}
+// ---------- 未確定の文章 ----------
+function renderPending(){
+  const box=$('pending-box');
+  if(!REC.pending.length){ box.classList.remove('show'); box.innerHTML=''; return; }
+  box.classList.add('show');
+  box.innerHTML='<div style="font-weight:700;color:#7A5C18;">未確定の文章（確定した記録には、まだ入っていません）</div><div class="hint">聞き取りの途中で止まった文章です。内容を確かめて、採用するか破棄するかを選んでください。</div>'
+    +REC.pending.map(p=>`<div class="pending-item" data-pid="${p.id}"><span class="chip chip-ai">未確定${p.restored?'（前回の続きから復元）':''}</span> <span class="hint">${esc(fmtTime(p.at))}　入力先：${esc(targetLabel(p.target))}</span>
+      <div style="white-space:pre-wrap;font-style:italic;">${esc(p.text)}</div>
+      <div class="conv-row" style="margin:6px 0 0;"><button type="button" class="btn btn-secondary btn-small" data-pact="adopt">採用して確定する</button><button type="button" class="btn btn-secondary btn-small" data-pact="drop">破棄する</button></div></div>`).join('');
+}
+function attachPendingEvents(){
+  $('pending-box').addEventListener('click',e=>{
+    const b=e.target.closest('[data-pact]'); if(!b) return;
+    const id=b.closest('[data-pid]').dataset.pid; const i=REC.pending.findIndex(p=>p.id===id); if(i<0) return;
+    const p=REC.pending.splice(i,1)[0];
+    if(b.dataset.pact==='adopt'){
+      if(p.target && p.target.type==='field' && fieldByKey[p.target.key]) appendToField(p.target.key, p.text, false);
+      else addUtterance(p.text,{el:null, speaker:'不明', src:'pending'});
+    }
+    renderPending(); save(true);
+  });
+}
+function manualUtterance(){
+  showModal('modal',{title:'発言を手入力で追加', html:'<p>音声入力が使えないときや、聞き取れなかった発言を補うときに使います。</p><textarea id="mu-text" style="min-height:100px;" placeholder="発言の内容"></textarea><div class="radio-line" id="mu-sp">'+SPEAKERS.map(s=>`<label class="radio-pill${s==='不明'?' sel':''}"><input type="radio" name="mu-sp" value="${s}"${s==='不明'?' checked':''}>${s}</label>`).join('')+'</div>',
+    buttons:[{label:'やめる', on:()=>hideModal('modal')},{label:'追加する', cls:'btn-primary', id:'mu-ok', on:()=>{
+      const v=$('mu-text').value.trim(); if(!v){ toast('内容を入力してください'); return; }
+      const sp=(q('input[name="mu-sp"]:checked')||{}).value||'不明';
+      addUtterance(v,{el:null, speaker:sp, src:'manual'}); hideModal('modal');
+    }}], after:bindRadioPills});
+}
+function bindRadioPills(root){
+  root.addEventListener('change',e=>{ if(e.target.type!=='radio') return; root.querySelectorAll(`input[name="${e.target.name}"]`).forEach(r=>r.closest('.radio-pill').classList.toggle('sel',r.checked)); });
+}
+function transcriptText(){
+  let out='【会話の記録（文字起こし）】\n受付番号: '+(REC.data.recno||'')+'　面接日: '+(REC.data.date||'')+'\n※時刻は文章が確定した時刻。話者は職員が指定したもの（指定がなければ「不明」）。\n\n';
+  REC.utterances.forEach(u=>{
+    out+='['+(u.t?fmtTime(u.t):'時刻不明')+(u.el!=null?' +'+fmtEl(u.el):'')+'] '+u.speaker+'：'+u.text+'\n';
+    if(u.edits.length) out+='　　（修正あり。最初の認識結果：'+u.orig+'）\n';
+  });
+  if(REC.pending.length){ out+='\n【未確定の文章（確定した記録には含まれません）】\n'; REC.pending.forEach(p=>{ out+='[未確定 '+fmtTime(p.at)+' 入力先：'+targetLabel(p.target)+'] '+p.text+'\n'; }); }
+  const s=SP.sess; if(s && s.interim && s.interim.trim()) out+='[未確定・聞き取り中] '+s.interim+'\n';
+  return out;
+}
+function showTranscriptText(){
+  showModal('modal2',{title:'文字起こし（コピー用）', html:'<p>下の文章を選んでコピーできます。</p><textarea id="tt-text" readonly style="min-height:260px;"></textarea>',
+    buttons:[{label:'すべて選ぶ', on:()=>{ const t=$('tt-text'); t.focus(); t.select(); }},{label:'閉じる', cls:'btn-primary', on:()=>hideModal('modal2')}],
+    after:()=>{ $('tt-text').value=transcriptText(); }});
+}
+
+// =====================================================================
+// AIによる振り分け案（GAS経由）— 職員が確認して採用する
+// =====================================================================
+const AI={busy:false, token:0, ctrl:null, timer:null, cancelReason:''};
+const AI_RULES='【整理の決まり】話されていない内容を推測で補わない。話に出ていない項目は空のままにし、「なし」と書かない。本人の発言・家族の説明・職員の観察を区別して書く。以前の状態と現在の状態を分けて書く。否定の表現・回数・数値・薬剤名は、発言のとおりに書く。';
+function aiOpts(){ let o={}; try{ o=JSON.parse(localStorage.getItem(AI_OPT_KEY)||'{}')||{}; }catch(_){ } return {mode:o.mode==='v2'?'v2':'legacy', prefix:!!o.prefix, timeoutSec:Math.min(300,Math.max(15,Number(o.timeoutSec)||CFG.aiTimeoutSec))}; }
+function gasUrl(){ try{ return (localStorage.getItem(GAS_URL_KEY)||'').trim(); }catch(_){ return ''; } }
+function aiFieldsSpec(){ return SECTIONS.flatMap(s=>s.fields.map(f=>({key:f.key, label:s.title+'／'+f.label, type:f.type, options:f.options||null}))); }
+
+function openAISettings(){
+  const o=aiOpts();
+  showModal('modal',{title:'AI設定（接続先）', html:`
+    <p>AIへの接続は、Google Apps Script（GAS）のWebアプリを通して行います。APIキーなどの秘密情報は、この画面にもこのファイルにも入れません（GAS側で管理します）。</p>
+    <div class="pc-cap">GAS WebアプリのURL（/exec で終わるもの）</div>
+    <input type="url" id="as-url" value="${esc(gasUrl())}" placeholder="https://script.google.com/macros/s/…/exec">
+    <div class="pc-cap">送受信の形式</div>
+    <div class="radio-line"><label class="radio-pill${o.mode==='legacy'?' sel':''}"><input type="radio" name="as-mode" value="legacy"${o.mode==='legacy'?' checked':''}>従来の形式（今のGASのまま使う）</label>
+    <label class="radio-pill${o.mode==='v2'?' sel':''}"><input type="radio" name="as-mode" value="v2"${o.mode==='v2'?' checked':''}>拡張形式（GAS側の変更が必要）</label></div>
+    <label class="radio-pill" style="margin:6px 0;"><input type="checkbox" id="as-prefix"${o.prefix?' checked':''}>送る文章の先頭に「整理の決まり」を付ける（従来の形式のときだけ）</label>
+    <div class="pc-cap">回答を待つ時間（秒）</div>
+    <input type="number" id="as-timeout" min="15" max="300" value="${o.timeoutSec}">
+    <details><summary>送受信の形式の説明</summary>
+      <div class="box-note"><b>従来の形式（変更なし）</b><br>送信：POST、Content-Type は text/plain、本文は JSON <code>{"transcript":"文章","fields":[{"key","label","type","options"}]}</code><br>
+      受信：<code>{"assignments":{"項目キー":"値"}}</code> または <code>{"error":"内容"}</code>。選択肢の項目は「、」区切り。<br>
+      この形式では、AIは根拠の発言を返さないため、このアプリが文章の一致で「元になった発言」を探します（自動照合）。</div>
+      <div class="box-note"><b>拡張形式（GAS側の対応が必要。対応するまでは選ばないでください）</b><br>送信：従来の内容に加えて <code>"format":"ooyake-v2"</code>、<code>"instructions":"整理の決まり"</code>、<code>"utterances":[{"id","time","speaker","text"}]</code>、<code>"current":{"項目キー":"現在の記録"}</code><br>
+      受信：<code>{"proposals":[{"key":"項目キー","value":"案","evidence":["発言のid"],"quote":"根拠にした発言の一部"}]}</code>。従来の <code>assignments</code> で返しても受け取れます。</div>
+      <div class="box-warn">GASの中の処理（どのAIサービスへ送るか、どんな指示文を使うか）は、このアプリからは確認できません。「推測で補わない」などの決まりをAIに守らせるには、GAS側の指示文に入れる必要があります。</div>
+    </details>`,
+    buttons:[{label:'やめる', on:()=>hideModal('modal')},{label:'保存する', cls:'btn-primary', id:'as-save', on:()=>{
+      const url=$('as-url').value.trim();
+      if(url && !/^https:\/\/.+/.test(url)){ toast('URLは https:// で始まるものを入力してください'); return; }
+      const mode=(q('input[name="as-mode"]:checked')||{}).value||'legacy';
+      try{
+        if(url) localStorage.setItem(GAS_URL_KEY,url); else localStorage.removeItem(GAS_URL_KEY);
+        localStorage.setItem(AI_OPT_KEY, JSON.stringify({mode, prefix:$('as-prefix').checked, timeoutSec:Number($('as-timeout').value)||CFG.aiTimeoutSec}));
+        toast('AI設定を保存しました'+(url && !/\/exec$/.test(url)?'（URLが /exec で終わっていません。確かめてください）':''));
+      }catch(e){ toast('AI設定を保存できませんでした'); }
+      hideModal('modal');
+    }}], after:bindRadioPills});
+}
+function buildSendText(scope){
+  const us=REC.utterances.filter(u=>scope==='all' || !u.sent);
+  return {us, text:us.map(u=>'['+(u.t?fmtTime(u.t)+' ':'')+u.speaker+'] '+u.text).join('\n')};
+}
+function openAISend(){
+  if(AI.busy){ cancelAI('user'); return; }
+  const st=SP.state;
+  if(st==='preparing'||st==='listening'||st==='stopping'){ toast('音声入力を「一時停止」または「終了」してから押してください（文字起こしが確定してから送ります）'); return; }
+  if(!REC.utterances.length){ toast('会話の記録がまだありません'); return; }
+  const url=gasUrl();
+  if(!url){ toast('先に「AI設定」で接続先（GASのURL）を登録してください'); openAISettings(); return; }
+  const o=aiOpts(); const hasNew=REC.utterances.some(u=>!u.sent), hasSent=REC.utterances.some(u=>u.sent);
+  let scope=(hasSent && hasNew)?'new':'all';
+  const b0=buildSendText(scope);
+  showModal('modal',{title:'AIへ送る内容の確認', wide:true, kind:'ai-send', html:`
+    <div class="box-note">「送信する」を押すと、下の文章が下記の送信先へ送られます。送信先（GAS）の先でどのAIサービスが使われるかは、GAS側の設定によります（このアプリからは確認できません）。<br>
+    これは、ブラウザーの音声入力（声を文字にする処理）とは別の処理です。音声入力は、ブラウザーの機能で行われます。その処理が端末の中で行われるか、ブラウザーの提供元のサーバーで行われるかは、ブラウザーと設定によって異なり、このアプリからは確認できません。</div>
+    <div class="pc-cap">送信先</div><div class="url-box" id="ai-url">${esc(url)}</div>
+    <div class="pc-cap">送信の形式</div><div>${o.mode==='v2'?'拡張形式（文章のほかに、発言ごとの一覧と現在の記録も送ります）':'従来の形式（下の文章と、項目の一覧を送ります）'}</div>
+    <div class="pc-cap">送る範囲</div>
+    <div class="radio-line"><label class="radio-pill${scope==='all'?' sel':''}"><input type="radio" name="ai-scope" value="all"${scope==='all'?' checked':''}>すべての発言</label>
+    <label class="radio-pill${scope==='new'?' sel':''}"><input type="radio" name="ai-scope" value="new"${scope==='new'?' checked':''}${hasNew&&hasSent?'':' disabled'}>前回の送信より後の発言だけ</label></div>
+    ${REC.pending.length?'<div class="box-warn">未確定の文章が '+REC.pending.length+' 件あります。未確定の文章は送りません。必要なら先に「採用して確定する」を押してください。</div>':''}
+    <div class="pc-cap">送る文章（個人名などが入っていないか確かめ、必要ならここで直してください。直しても、会話の記録の原文は変わりません）</div>
+    <textarea id="ai-text"></textarea>
+    <div class="hint" id="ai-count"></div>`,
+    buttons:[{label:'やめる', on:()=>hideModal('modal')},{label:'この内容で送信する', cls:'btn-primary', id:'ai-send-ok', on:()=>{
+      const text=$('ai-text').value.trim(); if(!text){ toast('送る文章が空です'); return; }
+      const sc=(q('input[name="ai-scope"]:checked')||{}).value||'all';
+      sendAI(text, buildSendText(sc).us, url, o);
+    }}],
+    after:root=>{
+      bindRadioPills(root);
+      const ta=$('ai-text'); const cnt=()=>{ $('ai-count').textContent=ta.value.length+' 文字'; };
+      ta.value=(o.mode==='legacy'&&o.prefix?AI_RULES+'\n\n':'')+b0.text; cnt(); ta.addEventListener('input',cnt);
+      root.querySelectorAll('input[name="ai-scope"]').forEach(r=>r.addEventListener('change',()=>{ ta.value=(o.mode==='legacy'&&o.prefix?AI_RULES+'\n\n':'')+buildSendText(r.value).text; cnt(); }));
+    }});
+}
+function sendAI(text, us, url, o){
+  if(AI.busy) return;
+  const token=++AI.token, recordId=REC.recordId;
+  const body={transcript:text, fields:aiFieldsSpec()};
+  if(o.mode==='v2'){
+    body.format='ooyake-v2'; body.instructions=AI_RULES;
+    body.utterances=us.map(u=>({id:u.id, time:u.t?fmtTime(u.t):'', speaker:u.speaker, text:u.text}));
+    const cur={}; Object.keys(fieldByKey).forEach(k=>{ if(String(REC.data[k]||'').trim()!=='') cur[k]=REC.data[k]; }); body.current=cur;
+  }
+  AI.busy=true; AI.cancelReason=''; AI.ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+  AI.timer=setTimeout(()=>{ if(AI.token===token && AI.busy){ AI.cancelReason='timeout'; if(AI.ctrl) AI.ctrl.abort(); finishAI(token,{err:'AIの回答が '+o.timeoutSec+' 秒以内に届きませんでした。通信の状態を確かめて、もう一度送ってください。文字起こしと入力済みの記録はそのまま残っています。'}); } }, CFG.aiTimeoutMsTest || o.timeoutSec*1000);
+  renderAIBtns();
+  showModal('modal',{title:'AIの回答を待っています', kind:'ai-wait', html:'<p>AIが振り分け案を作っています。届くまで、この画面を閉じて記録の入力を続けてもかまいません。</p><p class="hint">送信先：'+esc(url)+'</p>',
+    buttons:[{label:'閉じて待つ', on:()=>hideModal('modal')},{label:'中断する', cls:'btn-danger', id:'ai-cancel', on:()=>cancelAI('user')}]});
+  let p;
+  try{ p=fetch(url,{method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body), signal:AI.ctrl?AI.ctrl.signal:undefined}); }catch(e){ p=Promise.reject(e); }
+  p.then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); })
+   .then(txt=>{
+     // 取り違え防止：送信したときの面接記録・処理番号と一致する回答だけを受け取る
+     if(token!==AI.token || recordId!==REC.recordId){ STATS.staleAI++; if(recordId!==REC.recordId) notice('前の記録について頼んでいたAIの回答が届きましたが、今の記録には反映せず破棄しました。','warn'); return; }
+     const res=parseAIResponse(txt);
+     if(res.err){ finishAI(token,{err:res.err}); return; }
+     finishAI(token,{res, text, us, url, mode:o.mode});
+   })
+   .catch(e=>{
+     if(token!==AI.token || recordId!==REC.recordId){ STATS.staleAI++; return; }
+     const m=String(e && e.message || e);
+     finishAI(token,{err: /^HTTP /.test(m) ? 'AIの接続先からエラーが返りました（'+m+'）。GASの公開設定（アクセスできるユーザー）とURLを確かめてください。' : '通信に失敗しました。インターネットの接続、GASのURL、公開設定を確かめてください。文字起こしと入力済みの記録はそのまま残っています。'});
+   });
+}
+function finishAI(token, r){
+  if(token!==AI.token || !AI.busy) return;
+  clearTimeout(AI.timer); AI.timer=null; AI.busy=false; AI.ctrl=null;
+  const waitOpen = $('modal').classList.contains('show') && $('modal')._kind==='ai-wait';
+  if(waitOpen) hideModal('modal');
+  if(r.err){ notice('AIの振り分け：'+r.err,'err'); renderAIBtns(); return; }
+  const batch=buildBatch(r);
+  r.us.forEach(u=>{ u.sent=batch.id; });
+  if(!batch.items.length){
+    notice('AIの振り分け：採用できる提案はありませんでした。'+batch.notes.join(' '),'warn');
+  } else {
+    REC.ai.batches.push(batch); while(REC.ai.batches.length>6) REC.ai.batches.shift();
+    if(waitOpen) openReview(); else notice('AIの提案が '+batch.items.length+' 件届きました。記録にはまだ入っていません。','',{label:'確認する', on:openReview});
+  }
+  save(true); renderAIBtns();
+}
+function cancelAI(reason){
+  if(!AI.busy) return;
+  AI.token++; clearTimeout(AI.timer); AI.timer=null; AI.busy=false; AI.cancelReason=reason;
+  const c=AI.ctrl; AI.ctrl=null; try{ if(c) c.abort(); }catch(_){}
+  if($('modal')._kind==='ai-wait') hideModal('modal');
+  if(reason==='user') toast('AIの処理を中断しました。あとから届く回答は反映しません');
+  renderAIBtns();
+}
+// 回答の形式を確かめる（不正な形式・空の回答に対応）
+function parseAIResponse(txt){
+  const t=String(txt==null?'':txt).trim();
+  if(!t) return {err:'AIの接続先から空の回答が返りました。GAS側の処理を確かめてください。'};
+  let res; try{ res=JSON.parse(t); }catch(e){
+    return {err: t.charAt(0)==='<' ? 'AIの接続先からページ（HTML）が返りました。GASの公開設定が「全員」になっているか、URLが /exec で終わっているかを確かめてください。' : 'AIの回答を読み取れませんでした（決められた形式ではありません）。GAS側の処理を確かめてください。'};
+  }
+  if(!res || typeof res!=='object' || Array.isArray(res)) return {err:'AIの回答が決められた形式ではありません。GAS側の処理を確かめてください。'};
+  if(res.error) return {err:'AI側でエラーが起きました：'+String(res.error).slice(0,300)};
+  const props=[];
+  if(Array.isArray(res.proposals)) res.proposals.forEach(p=>{ if(p && typeof p==='object') props.push({key:p.key, value:p.value, evidence:Array.isArray(p.evidence)?p.evidence:null, quote:typeof p.quote==='string'?p.quote:''}); });
+  else if(res.assignments && typeof res.assignments==='object' && !Array.isArray(res.assignments)) Object.keys(res.assignments).forEach(k=>props.push({key:k, value:res.assignments[k], evidence:null, quote:''}));
+  else return {err:'AIの回答に振り分けの内容（assignments または proposals）がありません。GAS側の処理を確かめてください。'};
+  return {props};
+}
+// ---------- 根拠の照合と注意点 ----------
+function normText(s){ return String(s).replace(/[０-９Ａ-Ｚａ-ｚ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[\s　、。，．,.・「」『』（）()\[\]【】:：;；!！?？]/g,'').toLowerCase(); }
+function bigrams(s){ const set=new Set(); for(let i=0;i<s.length-1;i++) set.add(s.slice(i,i+2)); return set; }
+function findEvidence(value, us){
+  const phrases=String(value).split(/[。\n、，,／\/]/).map(normText).filter(p=>p.length>=2);
+  const scored=[];
+  us.forEach(u=>{
+    const nu=normText(u.text); if(nu.length<2) return;
+    const bu=bigrams(nu); let best=0;
+    phrases.forEach(p=>{
+      if(p.length>=3 && nu.includes(p)){ best=Math.max(best,1); return; }
+      if(nu.length>=4 && p.includes(nu)){ best=Math.max(best,1); return; }
+      const bp=bigrams(p); let c=0; bp.forEach(g=>{ if(bu.has(g)) c++; });
+      if(c>=2) best=Math.max(best, c/bp.size, c/bu.size);
+    });
+    if(best>=0.6) scored.push({id:u.id, s:best});
+  });
+  return scored.sort((a,b)=>b.s-a.s).slice(0,4).map(x=>x.id);
+}
+const HL_RE=/(ない|なし|ません|なかった|できず|せず|不可|拒否|禁止|禁忌|中止)|([0-9０-９]+(?:[.．][0-9０-９]+)?(?:回|日間|日|週間|週|か月|ヶ月|カ月|年|歳|才|点|錠|包|単位|時間|時|分|割|人|階|段|度|キロ|メートル|センチ|ミリ|mg|ml|kg|cm|％|%)?|[一二三四五六七八九十百千半数]+(?:回|日間|日|週間|週|か月|ヶ月|カ月|年|歳|才|点|錠|包|時間|割|人|階|段|度))|([ァ-ヴー]{3,})/g;
+function highlight(t){
+  t=String(t); let out='', last=0;
+  t.replace(HL_RE,(m,neg,num,kata,off)=>{ out+=esc(t.slice(last,off))+'<span class="'+(neg?'hl-neg':num?'hl-num':'hl-kata')+'">'+esc(m)+'</span>'; last=off+m.length; return m; });
+  return out+esc(t.slice(last));
+}
+function buildBatch(r){
+  const batch={id:uid('b'), recordId:REC.recordId, at:Date.now(), url:r.url, mode:r.mode, sentText:r.text, uttIds:r.us.map(u=>u.id), items:[], notes:[]};
+  const allNorm=normText(r.us.map(u=>u.text).join('\n')+'\n'+r.text);
+  let unknown=0, invalid=0, same=0, empty=0;
+  r.res.props.forEach(p=>{
+    const f=fieldByKey[p.key]; if(!f){ unknown++; return; }
+    let v=p.value;
+    if(v===null || v===undefined){ empty++; return; }
+    if(Array.isArray(v)) v=v.filter(x=>typeof x==='string'||typeof x==='number').join('、');
+    else if(typeof v==='object'){ invalid++; return; }
+    v=String(v).trim(); if(v===''){ empty++; return; }
+    const cur=String(REC.data[p.key]||'');
+    if(f.type==='pills'){
+      const want=v.split(/[、,，\n]/).map(s=>s.trim()).filter(Boolean);
+      const valid=f.options.filter(o=>want.includes(o));
+      if(!valid.length){ invalid++; return; }
+      const curv=cur?cur.split('、'):[];
+      if(valid.every(o=>curv.includes(o))){ same++; return; }
+      v=valid.join('、');
+    } else if(v===cur.trim()){ same++; return; }
+    const it={id:uid('i'), key:p.key, value:v, final:v, status:'pending', choice:null, ev:[], evSrc:'auto', warns:[]};
+    if(p.evidence){
+      it.evSrc='ai'; it.ev=p.evidence.filter(id=>r.us.some(u=>u.id===id));
+      if(p.evidence.length && !it.ev.length) it.warns.push('AIが示した根拠の発言が、会話の記録の中に見つかりません。');
+      if(p.quote && !allNorm.includes(normText(p.quote))) it.warns.push('AIが根拠として示した引用「'+p.quote.slice(0,40)+'」が、文字起こしの原文と一致しません。');
+    } else it.ev=findEvidence(v, r.us);
+    const evU=it.ev.map(id=>r.us.find(u=>u.id===id)).filter(Boolean);
+    // 数値：提案に出てくる数字が原文にあるか
+    const nums=(normText(v).match(/\d+(?:\.\d+)?/g)||[]).filter((n,i,a)=>a.indexOf(n)===i).filter(n=>!allNorm.includes(n));
+    if(nums.length) it.warns.push('提案の中の数字「'+nums.join('」「')+'」が、文字起こしに見当たりません（漢数字など書き方の違いの場合もあります）。原文を確かめてください。');
+    if(/(^|、)なし($|、)/.test(v) || /^(特に)?なし[。]?$/.test(v)) it.warns.push('「なし」は、発言の中で「ない」とはっきり確認できる場合だけ採用してください。話題に出なかっただけなら「見送る」を選んでください。');
+    if(/(以前|昔|前は|当時|入院前|かつて|今は|現在|最近|今では)/.test(v+evU.map(u=>u.text).join(''))) it.warns.push('以前の状態と現在の状態の両方が話されている可能性があります。どの時点の情報かを原文で確かめてください。');
+    const sps=[...new Set(evU.map(u=>u.speaker))];
+    if(p.key==='honnin_iko' && evU.length && !sps.includes('本人')) it.warns.push('根拠の発言の話者が「本人」ではありません（'+sps.join('・')+'）。本人が話した内容かどうかを確かめてください。');
+    if(p.key==='kazoku_iko' && evU.length && !sps.includes('家族')) it.warns.push('根拠の発言の話者が「家族」ではありません（'+sps.join('・')+'）。家族が話した内容かどうかを確かめてください。');
+    batch.items.push(it);
+  });
+  if(unknown) batch.notes.push('このシートにない項目への提案 '+unknown+' 件は除きました。');
+  if(invalid) batch.notes.push('形式が合わない提案（選択肢にない値など）'+invalid+' 件は除きました。');
+  if(same) batch.notes.push('現在の記録と同じ内容の提案 '+same+' 件は除きました。');
+  if(!r.res.props.length || empty===r.res.props.length) batch.notes.push('AIの回答は空でした（振り分けられる内容が見つからなかった可能性があります）。');
+  return batch;
+}
+function pendingAICount(){ return REC.ai.batches.reduce((n,b)=>n+b.items.filter(i=>i.status==='pending').length,0); }
+function renderAIBtns(){
+  $('btn-ai').textContent = AI.busy ? 'AIの回答待ち（押すと中断）' : 'AIで各欄への振り分け案を作る';
+  const n=pendingAICount(), any=REC.ai.batches.length>0;
+  const b=$('btn-ai-review'); b.textContent='AI提案の確認'+(n?'（未処理 '+n+'件）':''); b.disabled=!any;
+}
+// ---------- 確認画面 ----------
+function uttById(id){ return REC.utterances.find(u=>u.id===id); }
+function evHtml(ids){
+  return ids.map(id=>{ const u=uttById(id); return u ? `<div class="pc-ev"><b>${esc(u.t?fmtTime(u.t):'時刻不明')}　${esc(u.speaker)}${u.speaker==='不明'?'（話者は未指定）':''}</b>：${highlight(u.text)}${u.edits.length?' <span class="chip chip-ai">修正あり</span>':''}</div>` : '<div class="pc-ev">（この発言は、会話の記録から削除されています）</div>'; }).join('');
+}
+function cardHtml(b,it){
+  const f=fieldByKey[it.key], cur=String(REC.data[it.key]||''), isP=f.type==='pills';
+  const stChip = it.status==='pending' ? '<span class="chip chip-mute">未選択</span>' : it.status==='applied' ? '<span class="chip chip-ok">反映済み（'+({append:'追記',replace:'置き換え',set:'入力'}[it.appliedAs]||'')+'）・確認待ち</span>' : '<span class="chip chip-mute">見送り</span>';
+  let prop;
+  if(it.status!=='pending') prop=`<div class="pc-cur">${highlight(it.final)}</div>`;
+  else if(isP){ const sel=it.final.split('、'); prop=`<div class="chk-row">${f.options.map(o=>`<label class="chk-pill${sel.includes(o)?' checked':''}"><input type="checkbox" data-propp="${it.id}" value="${esc(o)}"${sel.includes(o)?' checked':''}>${esc(o)}</label>`).join('')}</div>`; }
+  else prop=`<textarea data-prop="${it.id}">${esc(it.final)}</textarea>`;
+  if(it.final!==it.value) prop+=`<div class="hint">AIの元の案：${esc(it.value)}</div>`;
+  const ev = it.ev.length ? evHtml(it.ev) : '<div class="pc-noev">！ 元になった発言を確認できません。下の「文字起こし全体」で原文を確かめてから判断してください。</div>';
+  let act;
+  if(it.status==='pending'){
+    const opts = cur.trim() ? [['append',isP?'今の選択に加える':'今の記録に追記する'],['replace','今の記録と置き換える'],['skip','見送る']] : [['replace','採用する'],['skip','見送る']];
+    act='<div class="radio-line">'+opts.map(o=>`<label class="radio-pill${it.choice===o[0]?' sel':''}"><input type="radio" name="act-${it.id}" value="${o[0]}"${it.choice===o[0]?' checked':''}>${o[1]}</label>`).join('')+'</div>';
+  } else if(it.status==='applied') act=`<button type="button" class="btn btn-secondary btn-small" data-iundo="${it.id}">この反映を取り消す</button>`;
+  else act=`<button type="button" class="btn btn-secondary btn-small" data-ireopen="${it.id}">選び直す</button>`;
+  return `<div class="pcard${it.status!=='pending'?' done':''}" data-item="${it.id}">
+    <div class="pc-head"><span>【${esc(sectionByKey[it.key].title)}】${esc(f.label)}</span>${stChip}</div>
+    <div class="pc-grid"><div><div class="pc-cap">現在の記録</div><div class="pc-cur">${cur.trim()?esc(cur):'（未入力）'}</div></div>
+    <div class="pc-prop"><div class="pc-cap">追加・修正案${it.status==='pending'?'（ここで直せます）':''}</div>${prop}</div></div>
+    <div class="pc-cap">元になった発言（${it.evSrc==='ai'?'AIが示した発言':'文章の一致による自動照合。参考として確かめてください'}）</div>${ev}
+    ${it.warns.map(w=>'<div class="pc-warn">注意：'+esc(w)+'</div>').join('')}
+    <div class="pc-cap">どうしますか</div>${act}</div>`;
+}
+function reviewHtml(){
+  let h='<div class="box-note">AIの案は、まだ記録に入っていません。項目ごとに選んでから、下の「選んだ内容を反映する」を押してください。反映した内容は「AI下書き・未確認」となり、各欄の「確認済」を押すまで未確認のままです。<br>しるしの意味：<span class="hl-num">数・回数</span>　<span class="hl-neg">否定の言葉</span>　<span class="hl-kata">カタカナ語（薬の名前など）</span></div>';
+  h+='<details><summary>文字起こし全体を見る（原文）</summary><div class="transcript-all">'+(REC.utterances.map(u=>`<div><b>${esc(u.t?fmtTime(u.t):'時刻不明')}　${esc(u.speaker)}</b>：${highlight(u.text)}</div>`).join('')||'（発言なし）')+'</div></details>';
+  REC.ai.batches.slice().reverse().forEach(b=>{
+    h+=`<div class="pc-cap" style="font-size:13px;margin-top:14px;">${esc(fmtDateTime(b.at))} に送信した分（提案 ${b.items.length} 件）</div>`;
+    if(b.notes.length) h+='<div class="hint">'+esc(b.notes.join(' '))+'</div>';
+    h+='<details><summary>このとき送った文章を見る</summary><div class="transcript-all" style="white-space:pre-wrap;">'+esc(b.sentText)+'</div></details>';
+    h+=b.items.map(it=>cardHtml(b,it)).join('');
+  });
+  return h;
+}
+function findItem(id){ for(const b of REC.ai.batches){ const it=b.items.find(i=>i.id===id); if(it) return {b,it}; } return null; }
+function refreshReview(){
+  const m=$('modal'); if(!m.classList.contains('show') || m._kind!=='review') return;
+  const body=m.querySelector('.modal-body'), top=body.scrollTop; body.innerHTML=reviewHtml(); body.scrollTop=top;
+}
+function openReview(){
+  showModal('modal',{title:'AI提案の確認（採用・見送り・修正）', wide:true, kind:'review', html:reviewHtml(),
+    buttons:[{label:'閉じる（未選択は後で選べます）', on:()=>hideModal('modal')},{label:'選んだ内容を反映する', cls:'btn-primary', id:'btn-apply', on:applyChosen}]});
+}
+function attachReviewEvents(){
+  const body=$('modal').querySelector('.modal-body');
+  body.addEventListener('input',e=>{ const id=e.target.dataset && e.target.dataset.prop; if(!id) return; const x=findItem(id); if(x){ x.it.final=e.target.value; } });
+  body.addEventListener('change',e=>{
+    const t=e.target; if($('modal')._kind!=='review') return;
+    if(t.dataset.prop){ save(true); return; }
+    if(t.dataset.propp){ const x=findItem(t.dataset.propp); if(!x) return; const f=fieldByKey[x.it.key];
+      const sel=[...body.querySelectorAll(`[data-propp="${x.it.id}"]`)].filter(c=>c.checked).map(c=>c.value);
+      x.it.final=f.options.filter(o=>sel.includes(o)).join('、'); t.closest('.chk-pill').classList.toggle('checked',t.checked); save(true); return; }
+    if(t.type==='radio' && t.name.indexOf('act-')===0){ const x=findItem(t.name.slice(4)); if(!x) return; x.it.choice=t.value;
+      body.querySelectorAll(`input[name="${t.name}"]`).forEach(r=>r.closest('.radio-pill').classList.toggle('sel',r.checked)); save(true); }
+  });
+  body.addEventListener('click',e=>{
+    const u=e.target.closest('[data-iundo]'), r=e.target.closest('[data-ireopen]');
+    if(u){ const x=findItem(u.dataset.iundo); if(x) undoApply(x.it); }
+    else if(r){ const x=findItem(r.dataset.ireopen); if(x){ x.it.status='pending'; x.it.choice=null; save(true); refreshReview(); renderAIBtns(); } }
+  });
+}
+function applyItem(b,it){
+  const f=fieldByKey[it.key], cur=String(REC.data[it.key]||''); const val=String(it.final||'').trim();
+  if(!val){ it.status='skipped'; return false; }
+  let next;
+  if(f.type==='pills'){ const add=val.split('、'), curv=cur?cur.split('、'):[]; next=f.options.filter(o=>add.includes(o) || (it.choice==='append' && curv.includes(o))).join('、'); }
+  else next=(it.choice==='append' && cur.trim()) ? cur+(f.type==='textarea'?(cur.endsWith('\n')?'':'\n'):' ')+val : val;
+  it.before={value:cur, confirm:!!REC.confirms[it.key], aiOrigin:!!REC.aiOrigin[it.key], aiMeta:REC.aiMeta[it.key]||null, recheck:!!REC.recheck[it.key]};
+  it.after=next; it.status='applied'; it.appliedAs=cur.trim()?it.choice:'set'; it.appliedAt=Date.now();
+  setFieldValue(it.key,next);
+  REC.aiOrigin[it.key]=true; REC.confirms[it.key]=false;      // 反映した内容は必ず「未確認」から始まる
+  REC.aiMeta[it.key]={batch:b.id, item:it.id, ev:it.ev.slice(), noev:!it.ev.length, evSrc:it.evSrc, at:it.appliedAt};
+  renderFieldStatus(it.key);
+  return true;
+}
+function applyChosen(){
+  let applied=0, skipped=0, undecided=0;
+  REC.ai.batches.forEach(b=>b.items.forEach(it=>{
+    if(it.status!=='pending') return;
+    if(it.choice==='skip'){ it.status='skipped'; skipped++; }
+    else if(it.choice==='append' || it.choice==='replace'){ if(applyItem(b,it)) applied++; else skipped++; }
+    else undecided++;
+  }));
+  updateProgress(); save(true); renderAIBtns(); refreshReview();
+  toast('反映 '+applied+' 件、見送り '+skipped+' 件'+(undecided?'、未選択 '+undecided+' 件':'')+(applied?'。反映した欄は「AI下書き・未確認」です':''));
+}
+async function undoApply(it){
+  if(it.status!=='applied') return;
+  if(String(REC.data[it.key]||'')!==it.after){
+    const ok=await askConfirm({title:'反映の取り消し', html:'<p>この欄は、反映したあとに書き換えられています。取り消すと、AIの案を反映する前の内容に戻り、そのあとの書き換えも消えます。</p><div class="pc-cap">戻したあとの内容</div><div class="pc-cur">'+(it.before.value?esc(it.before.value):'（未入力）')+'</div>', ok:'反映前に戻す', danger:true});
+    if(!ok) return;
+  }
+  const b=it.before; setFieldValue(it.key,b.value);
+  REC.confirms[it.key]=b.confirm;
+  if(b.aiOrigin) REC.aiOrigin[it.key]=true; else delete REC.aiOrigin[it.key];
+  if(b.aiMeta) REC.aiMeta[it.key]=b.aiMeta; else delete REC.aiMeta[it.key];
+  if(b.recheck) REC.recheck[it.key]=true; else delete REC.recheck[it.key];
+  it.status='pending'; it.choice=null; it.before=null; it.after=null;
+  renderFieldStatus(it.key); updateProgress(); save(true); renderAIBtns(); refreshReview();
+  toast('反映を取り消しました');
+}
+function showFieldEvidence(key){
+  const m=REC.aiMeta[key]; if(!m) return;
+  showModal('modal2',{title:'元になった発言：'+fieldByKey[key].label, html:
+    '<div class="box-note">'+(m.evSrc==='ai'?'AIが根拠として示した発言です。':'文章の一致で自動的に探した発言です。参考として、原文を確かめてください。')+'　AIの案を反映した日時：'+esc(fmtDateTime(m.at))+'</div>'
+    +(m.ev.length?evHtml(m.ev):'<div class="pc-noev">！ 元になった発言を確認できません。会話の記録で原文を確かめてください。</div>'),
+    buttons:[{label:'閉じる', cls:'btn-primary', on:()=>hideModal('modal2')}]});
+}
+
+// =====================================================================
+// 入力チェック・印刷・出力
+// =====================================================================
+function checkComplete(){
+  const missing=[]; const listed={};
+  SECTIONS.forEach(s=>s.fields.forEach(f=>{
+    const k=f.key, filled=String(REC.data[k]||'').trim()!=='', ai=!!REC.aiOrigin[k] && !REC.confirms[k];
+    if(f.confirm && (!filled || !REC.confirms[k])){ missing.push(`【${s.title}】${f.label}（${!filled?'未入力':ai?'AI下書きが未確認':REC.recheck[k]?'変更後の再確認が必要':'確認チェックなし'}）`); listed[k]=1; }
+    else if(ai) missing.push(`【${s.title}】${f.label}（AI下書きが未確認）`);
+    else if(REC.recheck[k] && !REC.confirms[k]) missing.push(`【${s.title}】${f.label}（変更後の再確認が必要）`);
+  }));
+  const n=pendingAICount(); if(n) missing.push('AIの提案に未処理が '+n+' 件あります（「AI提案の確認」で採用か見送りを選んでください）');
+  if(REC.pending.length) missing.push('未確定の文章が '+REC.pending.length+' 件あります（会話の記録の下で、採用か破棄を選んでください）');
+  if(!SAVE.ok) missing.push('保存に失敗しています（上の赤い案内を確認してください）');
+  const banner=$('warn-banner');
+  if(!missing.length){ banner.classList.remove('show'); toast('すべての要確認項目が入力・確認済みです'); }
+  else { $('warn-list').innerHTML=missing.map(m=>`<li>${esc(m)}</li>`).join(''); banner.classList.add('show'); banner.scrollIntoView({behavior:'smooth',block:'center'}); }
+  return missing;
+}
+function isAIUnconf(k){ return !!REC.aiOrigin[k] && !REC.confirms[k]; }
+function buildPrintView(){
+  const d=REC.data, n=unconfirmedAIKeys().filter(k=>String(d[k]||'').trim()!=='').length;
+  let html='<div class="pv-head"><div class="pv-title">入所前面接・アセスメントシート</div><div class="pv-meta">'
+    +'<span>受付番号：'+esc(d.recno||'—')+'</span><span>面接日：'+esc(d.date||'—')+'</span><span>面接者：'+esc(d.interviewer||'—')+'</span><span>場所：'+esc(d.place||'—')+'</span><span>同席：'+esc(d.attendant||'—')+'</span></div></div>';
+  if(n) html+='<div class="pv-alert">※ 職員が未確認のAI下書きを '+n+' 件含みます（該当の項目に【AI下書き・未確認】と表示）</div>';
+  const fld=f=>'<div class="pv-field"><div class="pv-label">'+esc(f.label)+'</div><div class="pv-value">'+(isAIUnconf(f.key)?'<span class="pv-unconf">AI下書き・未確認</span>':'')+esc(d[f.key])+'</div></div>';
+  SECTIONS.forEach(sec=>{
+    const filled=sec.fields.filter(f=>String(d[f.key]||'').trim()!=='');
+    if(!filled.length) return;
+    html+='<div class="pv-sec"><div class="pv-sec-title">'+esc(sec.title)+'</div>';
+    const longs=[], mids=[], shorts=[];
+    filled.forEach(f=>{ const v=String(d[f.key]); if(f.type==='textarea' || v.length>40) longs.push(f); else if(v.length<=12 && !isAIUnconf(f.key)) shorts.push(f); else mids.push(f); });
+    if(shorts.length) html+='<div class="pv-cols3">'+shorts.map(fld).join('')+'</div>';
+    if(mids.length) html+='<div class="pv-cols">'+mids.map(fld).join('')+'</div>';
+    html+=longs.map(fld).join('')+'</div>';
+  });
+  $('print-view').innerHTML=html;
+}
+function printSheet(){ buildPrintView(); window.print(); }
+function sheetText(){
+  const d=REC.data, n=unconfirmedAIKeys().filter(k=>String(d[k]||'').trim()!=='').length;
+  let out='【入所前面接・アセスメントシート】\n受付番号: '+(d.recno||'')+'\n面接日: '+(d.date||'')+'　面接者: '+(d.interviewer||'')+'\n面接場所: '+(d.place||'')+'　同席者: '+(d.attendant||'')+'\n';
+  if(n) out+='※ 職員が未確認のAI下書きを '+n+' 件含みます（【AI下書き・未確認】と表示）\n';
+  SECTIONS.forEach(sec=>{ out+='\n■ '+sec.title+'\n'; sec.fields.forEach(f=>{ const v=d[f.key]||''; if(String(v).trim()!=='') out+='・'+f.label+'：'+(isAIUnconf(f.key)?'【AI下書き・未確認】':'')+v+'\n'; }); });
+  return out;
+}
+function exportText(){ download('面接アセス_'+(REC.data.recno||'記録')+'_'+ymd()+'.txt', sheetText()); toast('テキスト出力しました'); }
+function exportTranscript(){ download('面接文字起こし_'+(REC.data.recno||'記録')+'_'+ymd()+'.txt', transcriptText()); toast('文字起こしを出力しました'); }
+function exportJson(){ syncDerived(); download('面接アセス_記録データ_'+(REC.data.recno||'記録')+'_'+ymd()+'.json', JSON.stringify(REC), 'application/json'); toast('記録全体を書き出しました'); }
+
+// =====================================================================
+// 新規作成・退避・復元
+// =====================================================================
+function readArchive(){ try{ const l=JSON.parse(localStorage.getItem(ARCHIVE_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(_){ return []; } }
+function writeArchive(list){ try{ localStorage.setItem(ARCHIVE_KEY, JSON.stringify(list)); return true; }catch(e){ return false; } }
+function setDefaultDate(){ if(!REC.data.date){ const n=new Date(); REC.data.date=n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate()); } }
+function renderAll(){
+  renderForm(); renderUttList(); renderPending(); renderUndoBtns(); renderAIBtns(); renderVoice(); $('warn-banner').classList.remove('show');
+}
+// 記録を入れ替える：進行中の音声入力とAI処理を破棄し、古い結果が新しい記録へ入らないようにする
+function switchRecord(rec){
+  if(SP.sess) stashInterim(SP.sess);
+  discardVoice(); cancelAI('record');
+  hideModal('modal');
+  REC=rec; setDefaultDate(); renderAll(); save(true);
+}
+function archiveCurrent(list){
+  if(SP.sess) stashInterim(SP.sess);
+  syncDerived();
+  list.push({archivedAt:Date.now(), record:JSON.parse(JSON.stringify(REC))});
+  while(list.length>CFG.archiveMax) list.shift();
+}
+async function clearAll(){
+  const has=hasContent(REC);
+  const ok=await askConfirm({title:'新しい面接記録を始める', ok:has?'退避して新しく始める':'新しく始める',
+    html: has ? '<p>今の記録を「退避」してから、新しい面接記録を始めます。退避した記録は「記録の退避・復元」から元に戻せます（この端末に新しい順で'+CFG.archiveMax+'件まで）。</p><p>進行中の音声入力とAIの処理は中止します。その結果は、新しい記録には入りません。</p>' : '<p>入力欄を空にして、新しい面接記録を始めます。</p>'});
+  if(!ok) return false;
+  if(has){
+    const list=readArchive(); archiveCurrent(list);
+    if(!writeArchive(list)){ notice('今の記録を退避できなかったため、新規作成を中止しました（記録は消していません）。先に「記録の退避・復元」から「今の記録をファイルに書き出す」を行ってください。','err'); return false; }
+  }
+  switchRecord(newRecord());
+  if(has) notice('新しい記録を始めました。前の記録は退避してあります。','',{label:'取り消して前の記録に戻す', on:()=>restoreArchive(-1)});
+  else toast('新しい記録を始めました');
+  return true;
+}
+function restoreArchive(idx){
+  const list=readArchive(); if(!list.length){ toast('退避した記録がありません'); return false; }
+  if(idx<0) idx=list.length-1;
+  const entry=list.splice(idx,1)[0]; if(!entry) return false;
+  if(hasContent(REC)) archiveCurrent(list);
+  if(!writeArchive(list)){ notice('記録の入れ替えを保存できなかったため、復元を中止しました。','err'); return false; }
+  switchRecord(normalizeRecord(entry.record));
+  hideModal('modal'); toast('退避した記録に戻しました'); return true;
+}
+function archSummary(r){ const d=r.data||{}; return '受付番号：'+(d.recno||'（なし）')+'　面接日：'+(d.date||'—')+'　発言 '+((r.utterances||[]).length)+' 件'; }
+function openArchive(){
+  const list=readArchive(); let bk=[]; try{ bk=JSON.parse(localStorage.getItem(BACKUP_KEY)||'[]'); if(!Array.isArray(bk)) bk=[]; }catch(_){ bk=[]; }
+  let h='<div class="box-note">「新規（クリア）」で消した記録は、この端末に退避されています。個人に関わる内容を含むため、不要になった退避は削除してください。</div>';
+  h+='<div class="pc-cap">今の記録</div><div class="arch-item">'+esc(archSummary(REC))+'<div class="conv-row" style="margin-bottom:0;"><button class="btn btn-secondary btn-small" data-aact="json">今の記録をファイルに書き出す</button><button class="btn btn-secondary btn-small" data-aact="import">ファイルから記録を読み込む</button><input type="file" id="arch-file" accept=".json,application/json" style="display:none;"></div></div>';
+  h+='<div class="pc-cap">退避した記録（'+list.length+' 件）</div>';
+  h+= list.length ? list.map((e,i)=>({e,i})).reverse().map(x=>`<div class="arch-item"><b>${esc(fmtDateTime(x.e.archivedAt))} に退避</b><br>${esc(archSummary(x.e.record))}<div class="conv-row" style="margin-bottom:0;"><button class="btn btn-primary btn-small" data-aact="restore" data-i="${x.i}">この記録に戻す</button><button class="btn btn-secondary btn-small" data-aact="dl" data-i="${x.i}">ファイルに書き出す</button><button class="btn btn-danger btn-small" data-aact="del" data-i="${x.i}">退避を削除</button></div></div>`).join('') : '<div class="hint">退避した記録はありません。</div>';
+  if(bk.length) h+='<div class="pc-cap">旧形式からの移行前の控え（'+bk.length+' 件）</div>'+bk.map((b,i)=>`<div class="arch-item">${esc(fmtDateTime(b.at))} に移行<div class="conv-row" style="margin-bottom:0;"><button class="btn btn-secondary btn-small" data-aact="bk" data-i="${i}">控えをファイルに書き出す</button><button class="btn btn-danger btn-small" data-aact="bkdel" data-i="${i}">控えを削除</button></div></div>`).join('');
+  showModal('modal',{title:'記録の退避・復元', kind:'archive', html:h, buttons:[{label:'閉じる', cls:'btn-primary', on:()=>hideModal('modal')}], after:root=>{
+    root.onclick=async e=>{
+      const b=e.target.closest('[data-aact]'); if(!b || $('modal')._kind!=='archive') return;
+      const a=b.dataset.aact, i=Number(b.dataset.i);
+      if(a==='json') exportJson();
+      else if(a==='import') $('arch-file').click();
+      else if(a==='restore'){ if(await askConfirm({title:'退避した記録に戻す', html:'<p>今の記録は退避に回し、選んだ記録を開きます。進行中の音声入力とAIの処理は中止します。</p>', ok:'戻す'})) restoreArchive(i); }
+      else if(a==='dl'){ const l=readArchive(); if(l[i]) download('面接アセス_退避記録_'+ymd()+'.json', JSON.stringify(l[i].record), 'application/json'); }
+      else if(a==='del'){ if(await askConfirm({title:'退避の削除', html:'<p>この退避した記録を削除します。削除すると元に戻せません。</p>', ok:'削除する', danger:true})){ const l=readArchive(); l.splice(i,1); writeArchive(l); openArchive(); } }
+      else if(a==='bk'){ if(bk[i]) download('面接アセス_旧形式の控え_'+ymd()+'.json', bk[i].raw, 'application/json'); }
+      else if(a==='bkdel'){ if(await askConfirm({title:'控えの削除', html:'<p>旧形式の控えを削除します。削除すると元に戻せません。</p>', ok:'削除する', danger:true})){ bk.splice(i,1); try{ localStorage.setItem(BACKUP_KEY, JSON.stringify(bk)); }catch(_){ } openArchive(); } }
+    };
+    $('arch-file').onchange=e=>{ const file=e.target.files && e.target.files[0]; if(!file) return; const rd=new FileReader(); rd.onload=()=>importRecordText(String(rd.result)); rd.onerror=()=>toast('ファイルを読めませんでした'); rd.readAsText(file); };
+  }});
+}
+function importRecordText(text){
+  let o; try{ o=JSON.parse(text); }catch(e){ notice('読み込んだファイルは、このアプリの記録データではありません。','err'); return false; }
+  if(!o || typeof o!=='object' || typeof o.data!=='object' || !o.data){ notice('読み込んだファイルは、このアプリの記録データではありません。','err'); return false; }
+  const rec=(o.v===2 && o.recordId) ? normalizeRecord(o) : migrateLegacy(o, text).rec;
+  const list=readArchive();
+  if(hasContent(REC)){ archiveCurrent(list); if(!writeArchive(list)){ notice('今の記録を退避できなかったため、読み込みを中止しました。','err'); return false; } }
+  switchRecord(rec); toast('ファイルの記録を読み込みました（それまでの記録は退避しました）'); return true;
+}
+
+// =====================================================================
+// 初期化
+// =====================================================================
+function init(){
+  const now=new Date(), days=['日','月','火','水','木','金','土'];
+  $('today-date').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月'+now.getDate()+'日（'+days[now.getDay()]+'）';
+  buildSections(); loadRecord(); setDefaultDate();
+  attachFormEvents(); attachUttEvents(); attachPendingEvents(); attachReviewEvents();
+  qa('.modal-x').forEach(b=>b.onclick=()=>hideModal(b.closest('.modal').id));
+  $('btn-start').onclick=()=>startVoice({type:'conv'});
+  $('btn-pause').onclick=()=>finishVoice('pause');
+  $('btn-resume').onclick=()=>{ if(SP.state==='paused' && SP.sess) startVoice(SP.sess.target); };
+  $('btn-end').onclick=()=>finishVoice('end');
+  $('btn-undo').onclick=undoLast; $('btn-redo').onclick=redoLast; $('btn-manual-utt').onclick=manualUtterance;
+  $('btn-ai').onclick=openAISend; $('btn-ai-review').onclick=openReview; $('btn-ai-set').onclick=openAISettings;
+  $('btn-check').onclick=checkComplete; $('btn-print').onclick=printSheet; $('btn-save').onclick=()=>save(false);
+  $('btn-export').onclick=exportText; $('btn-archive').onclick=openArchive; $('btn-clear').onclick=clearAll;
+  $('btn-save-retry').onclick=()=>{ if(save(true)) toast('保存できました'); else toast('まだ保存できません。記録をファイルに書き出してください'); };
+  document.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b) return; const a=b.dataset.act;
+    if(a==='show-transcript') showTranscriptText(); else if(a==='export-transcript') exportTranscript(); else if(a==='export-json') exportJson(); });
+  window.addEventListener('beforeprint', buildPrintView);
+  window.addEventListener('pagehide', ()=>{ const s=SP.sess; if(s && !s.discarded && s.interim.trim()) REC.live={text:s.interim, target:s.target, at:Date.now()}; save(true); });
+  renderAll(); save(true);
+}
+init();
+// 動作確認用（画面の操作には使わない）
+window.__app={get REC(){return REC;}, SP, AI, SAVE, STATS, CFG, startVoice, finishVoice, clearAll, restoreArchive, save, checkComplete, sheetText, transcriptText, buildPrintView, parseAIResponse, findEvidence, importRecordText, undoLast, redoLast, openAISend, openReview};
+
+</script>
+</body>
+</html>
